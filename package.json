@@ -1,0 +1,29 @@
+{
+  "name": "interactive-psychrometric-chart-guide",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Interactive Psychrometric Chart Guide (IP & SI) with classic Mollier geometry, Hyland-Wexler thermodynamic solver, and animated step-by-step HVAC reading tutorial.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.2",
+    "vitest": "^3.1.2"
+  }
+}
