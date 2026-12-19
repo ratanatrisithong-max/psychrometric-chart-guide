@@ -9,33 +9,33 @@ import {
   Unlock,
 } from 'lucide-react';
 import {
-  InputPair,
+  PropKey,
   PsychroState,
   PsychroWarningCode,
   STD_PRESSURE_KPA,
   UnitSystem,
   altitudeFeetToKpa,
   altitudeMetersToKpa,
+  getPropValue,
   inHgToKpa,
   kpaToAltitudeMeters,
   kpaToInHg,
 } from '../lib/psychrometrics';
-import { Translations } from '../i18n/types';
+import { Language, Translations } from '../i18n/types';
 
 interface InputPanelProps {
   t: Translations;
+  lang: Language;
   unit: UnitSystem;
   darkChrome: boolean;
-  pair: InputPair;
-  val1: number;
-  val2: number;
+  /** [mostRecentKey, secondLockedKey] — the 2 active inputs driving the solver */
+  activeKeys: [PropKey, PropKey];
   state: PsychroState;
   warnings: PsychroWarningCode[];
   pressureKpa: number;
   altitudeUnlocked: boolean;
-  onPairChange: (pair: InputPair) => void;
-  onVal1Change: (v: number) => void;
-  onVal2Change: (v: number) => void;
+  onEditProperty: (key: PropKey, value: number) => void;
+  onPromoteKey: (key: PropKey) => void;
   onPinPoint: (label: string, color: string) => void;
   onToggleAltitudeUnlock: () => void;
   onPressureKpaChange: (pKpa: number) => void;
@@ -44,84 +44,104 @@ interface InputPanelProps {
 
 const PIN_COLORS = ['#EA580C', '#2563EB', '#DC2626', '#7C3AED', '#0D9488', '#D97706'];
 
-interface FieldSpec {
+interface PropFieldMeta {
+  key: PropKey;
   label: string;
   unitLabel: string;
   min: number;
   max: number;
   step: number;
   decimals: number;
+  accent: string;
 }
 
-function getPairFieldSpecs(pair: InputPair, unit: UnitSystem, t: Translations): [FieldSpec, FieldSpec] {
-  const dbSpec: FieldSpec =
-    unit === 'IP'
-      ? { label: t.props.db, unitLabel: '°F', min: 32, max: 120, step: 0.5, decimals: 1 }
-      : { label: t.props.db, unitLabel: '°C', min: 0, max: 50, step: 0.2, decimals: 1 };
-
-  const wbSpec: FieldSpec =
-    unit === 'IP'
-      ? { label: t.props.wb, unitLabel: '°F', min: 32, max: 95, step: 0.5, decimals: 1 }
-      : { label: t.props.wb, unitLabel: '°C', min: 0, max: 35, step: 0.2, decimals: 1 };
-
-  const dpSpec: FieldSpec =
-    unit === 'IP'
-      ? { label: t.props.dp, unitLabel: '°F', min: 15, max: 90, step: 0.5, decimals: 1 }
-      : { label: t.props.dp, unitLabel: '°C', min: -10, max: 32, step: 0.2, decimals: 1 };
-
-  const rhSpec: FieldSpec = {
-    label: t.props.rh,
-    unitLabel: '%',
-    min: 0,
-    max: 100,
-    step: 1,
-    decimals: 1,
-  };
-
-  const wSpec: FieldSpec = {
-    label: t.props.w,
-    unitLabel: t.units.w[unit],
-    min: 0,
-    max: 0.03,
-    step: 0.0001,
-    decimals: 5,
-  };
-
-  const hSpec: FieldSpec =
-    unit === 'IP'
-      ? { label: t.props.h, unitLabel: 'Btu/lb', min: 8, max: 62, step: 0.2, decimals: 2 }
-      : { label: t.props.h, unitLabel: 'kJ/kg', min: 2, max: 125, step: 0.5, decimals: 1 };
-
-  switch (pair) {
-    case 'DB_RH':
-      return [dbSpec, rhSpec];
-    case 'DB_WB':
-      return [dbSpec, wbSpec];
-    case 'DB_W':
-      return [dbSpec, wSpec];
-    case 'DB_DP':
-      return [dbSpec, dpSpec];
-    case 'DB_h':
-      return [dbSpec, hSpec];
-    case 'WB_RH':
-      return [wbSpec, rhSpec];
-  }
+function getAllFieldMeta(unit: UnitSystem, t: Translations): PropFieldMeta[] {
+  return [
+    {
+      key: 'DB',
+      label: t.props.db,
+      unitLabel: unit === 'IP' ? '°F' : '°C',
+      min: unit === 'IP' ? 32 : 0,
+      max: unit === 'IP' ? 120 : 50,
+      step: unit === 'IP' ? 0.5 : 0.2,
+      decimals: 1,
+      accent: 'text-blue-600 dark:text-blue-400',
+    },
+    {
+      key: 'WB',
+      label: t.props.wb,
+      unitLabel: unit === 'IP' ? '°F' : '°C',
+      min: unit === 'IP' ? 32 : 0,
+      max: unit === 'IP' ? 92 : 35,
+      step: unit === 'IP' ? 0.5 : 0.2,
+      decimals: 1,
+      accent: 'text-teal-600 dark:text-teal-400',
+    },
+    {
+      key: 'RH',
+      label: t.props.rh,
+      unitLabel: '%',
+      min: 0,
+      max: 100,
+      step: 1,
+      decimals: 1,
+      accent: 'text-violet-600 dark:text-violet-400',
+    },
+    {
+      key: 'W',
+      label: t.props.w,
+      unitLabel: t.units.w[unit],
+      min: 0,
+      max: 0.03,
+      step: 0.0001,
+      decimals: 5,
+      accent: 'text-emerald-700 dark:text-emerald-400',
+    },
+    {
+      key: 'DP',
+      label: t.props.dp,
+      unitLabel: unit === 'IP' ? '°F' : '°C',
+      min: unit === 'IP' ? 15 : -10,
+      max: unit === 'IP' ? 90 : 32,
+      step: unit === 'IP' ? 0.5 : 0.2,
+      decimals: 1,
+      accent: 'text-sky-600 dark:text-sky-400',
+    },
+    {
+      key: 'h',
+      label: t.props.h,
+      unitLabel: t.units.h[unit],
+      min: unit === 'IP' ? 8 : 2,
+      max: unit === 'IP' ? 62 : 125,
+      step: unit === 'IP' ? 0.2 : 0.5,
+      decimals: 2,
+      accent: 'text-purple-600 dark:text-purple-400',
+    },
+    {
+      key: 'v',
+      label: t.props.v,
+      unitLabel: t.units.v[unit],
+      min: unit === 'IP' ? 12.2 : 0.77,
+      max: unit === 'IP' ? 15.6 : 0.98,
+      step: unit === 'IP' ? 0.02 : 0.002,
+      decimals: unit === 'IP' ? 2 : 3,
+      accent: 'text-amber-600 dark:text-amber-400',
+    },
+  ];
 }
 
 export const InputPanel: React.FC<InputPanelProps> = ({
   t,
+  lang,
   unit,
   darkChrome,
-  pair,
-  val1,
-  val2,
+  activeKeys,
   state,
   warnings,
   pressureKpa,
   altitudeUnlocked,
-  onPairChange,
-  onVal1Change,
-  onVal2Change,
+  onEditProperty,
+  onPromoteKey,
   onPinPoint,
   onToggleAltitudeUnlock,
   onPressureKpaChange,
@@ -131,29 +151,33 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   const [pinColor, setPinColor] = useState(PIN_COLORS[0]);
   const [advOpen, setAdvOpen] = useState(false);
 
-  const [spec1, spec2] = getPairFieldSpecs(pair, unit, t);
+  const fields = getAllFieldMeta(unit, t);
+  const wSecFactor = unit === 'IP' ? 7000 : 1000;
 
-  // Smooth local text buffers so users can freely clear/type decimals (e.g. "75.5" or "0.009") without cursor jumps
-  const [text1, setText1] = useState(() =>
-    Number.isFinite(val1) ? String(Number(val1.toFixed(spec1.decimals))) : ''
-  );
-  const [text2, setText2] = useState(() =>
-    Number.isFinite(val2) ? String(Number(val2.toFixed(spec2.decimals))) : ''
-  );
-  const [focus1, setFocus1] = useState(false);
-  const [focus2, setFocus2] = useState(false);
+  // Per-field text buffers so users can freely type decimals without cursor jumping
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (!focus1 && Number.isFinite(val1)) {
-      setText1(String(Number(val1.toFixed(spec1.decimals))));
-    }
-  }, [val1, spec1.decimals, focus1]);
-
-  useEffect(() => {
-    if (!focus2 && Number.isFinite(val2)) {
-      setText2(String(Number(val2.toFixed(spec2.decimals))));
-    }
-  }, [val2, spec2.decimals, focus2]);
+    setDrafts((prev) => {
+      const next: Record<string, string> = {};
+      for (const f of fields) {
+        if (focusedField === f.key && prev[f.key] !== undefined) {
+          next[f.key] = prev[f.key];
+        } else {
+          const val = getPropValue(state, f.key);
+          next[f.key] = Number.isFinite(val) ? val.toFixed(f.decimals) : '';
+        }
+      }
+      // Secondary W field (gr/lb or g/kg)
+      if (focusedField === 'W_SEC' && prev.W_SEC !== undefined) {
+        next.W_SEC = prev.W_SEC;
+      } else {
+        next.W_SEC = Number.isFinite(state.wDisplay) ? state.wDisplay.toFixed(1) : '';
+      }
+      return next;
+    });
+  }, [state, unit, focusedField]);
 
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,185 +195,186 @@ export const InputPanel: React.FC<InputPanelProps> = ({
     ? 'border-slate-800 bg-slate-800/60'
     : 'border-slate-200 bg-slate-50/80';
 
-  const propCards = [
-    {
-      label: t.props.db,
-      value: `${state.db.toFixed(1)}`,
-      unitText: t.units.db[unit],
-      accent: 'text-blue-600 dark:text-blue-400',
-    },
-    {
-      label: t.props.wb,
-      value: `${state.wb.toFixed(1)}`,
-      unitText: t.units.wb[unit],
-      accent: 'text-teal-600 dark:text-teal-400',
-    },
-    {
-      label: t.props.rh,
-      value: `${state.rh.toFixed(1)}`,
-      unitText: '%',
-      accent: 'text-violet-600 dark:text-violet-400',
-    },
-    {
-      label: t.props.w,
-      value: `${state.w.toFixed(5)}`,
-      unitText: `${t.units.w[unit]} • ${state.wDisplay.toFixed(1)} ${t.units.wSecondary[unit]}`,
-      accent: 'text-emerald-700 dark:text-emerald-400',
-      spanTwo: true,
-    },
-    {
-      label: t.props.dp,
-      value: `${state.dp.toFixed(1)}`,
-      unitText: t.units.dp[unit],
-      accent: 'text-sky-600 dark:text-sky-400',
-    },
-    {
-      label: t.props.h,
-      value: `${state.h.toFixed(2)}`,
-      unitText: t.units.h[unit],
-      accent: 'text-purple-600 dark:text-purple-400',
-    },
-    {
-      label: t.props.v,
-      value: `${state.v.toFixed(unit === 'IP' ? 2 : 3)}`,
-      unitText: t.units.v[unit],
-      accent: 'text-amber-600 dark:text-amber-400',
-      spanTwo: true,
-    },
-  ];
+  const isTh = lang === 'th';
 
   return (
-    <div className="space-y-4">
-      {/* Input Pair Selector + Sliders */}
-      <section className={`rounded-xl border p-3 ${cardClass}`}>
-        <div className="mb-2 flex items-center justify-between">
+    <div className="space-y-3.5">
+      {/* Header + Usage Tip */}
+      <div>
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wide text-[#006B4E] dark:text-emerald-400">
-            {t.inputPanel.title}
+            {isTh ? 'คุณสมบัติอากาศทั้ง 7 ค่า (กรอกช่องใดก็ได้ 2 ค่า)' : 'All 7 Properties (Edit Any 2 Fields)'}
           </h3>
         </div>
+        <p className="mt-1 text-[11px] leading-snug opacity-75">
+          {isTh
+            ? 'พิมพ์ตัวเลขลงในช่องที่ทราบ 2 ช่องใดก็ได้ อีก 5 ช่องจะคำนวณอัตโนมัติ (ช่องกรอบเขียวคือ 2 ค่าตั้งต้นล่าสุด)'
+            : 'Type any 2 known values directly — the remaining 5 calculate automatically. Green cards mark the 2 active inputs.'}
+        </p>
+      </div>
 
-        <label className="mb-1 block text-[11px] font-medium opacity-75">
-          {t.inputPanel.inputPair}
-        </label>
-        <select
-          value={pair}
-          onChange={(e) => onPairChange(e.target.value as InputPair)}
-          className={`mb-3 w-full rounded-lg border px-2.5 py-1.5 text-xs font-medium outline-none focus:border-[#006B4E] ${
-            darkChrome
-              ? 'border-slate-700 bg-slate-900 text-slate-100'
-              : 'border-slate-200 bg-white text-slate-800'
-          }`}
-        >
-          {(Object.keys(t.inputPanel.pairLabels) as InputPair[]).map((k) => (
-            <option key={k} value={k}>
-              {t.inputPanel.pairLabels[k]}
-            </option>
+      {/* Validation Warnings */}
+      {warnings.length > 0 && (
+        <div className="space-y-1 rounded-lg border border-amber-400/60 bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+          {warnings.map((w) => (
+            <div key={w} className="flex items-start gap-1.5">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{t.inputPanel.warnings[w]}</span>
+            </div>
           ))}
-        </select>
-
-        {/* Input 1 */}
-        <div className="mb-3 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-semibold">{spec1.label}</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={text1}
-                onFocus={(e) => {
-                  setFocus1(true);
-                  e.currentTarget.select();
-                }}
-                onBlur={() => {
-                  setFocus1(false);
-                  if (Number.isFinite(val1)) {
-                    setText1(String(Number(val1.toFixed(spec1.decimals))));
-                  }
-                }}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setText1(raw);
-                  const n = parseFloat(raw);
-                  if (!Number.isNaN(n)) onVal1Change(n);
-                }}
-                className={`w-24 rounded-md border px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none focus:border-[#006B4E] ${
-                  darkChrome
-                    ? 'border-slate-700 bg-slate-900 text-slate-100'
-                    : 'border-slate-300 bg-white text-slate-900'
-                }`}
-              />
-              <span className="w-10 text-[11px] opacity-70">{spec1.unitLabel}</span>
-            </div>
-          </div>
-          <input
-            type="range"
-            className="psychro-slider w-full"
-            min={spec1.min}
-            max={spec1.max}
-            step={spec1.step}
-            value={Math.max(spec1.min, Math.min(spec1.max, val1))}
-            onChange={(e) => onVal1Change(parseFloat(e.target.value))}
-          />
         </div>
+      )}
 
-        {/* Input 2 */}
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <label className="text-xs font-semibold">{spec2.label}</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="text"
-                inputMode="decimal"
-                value={text2}
-                onFocus={(e) => {
-                  setFocus2(true);
-                  e.currentTarget.select();
-                }}
-                onBlur={() => {
-                  setFocus2(false);
-                  if (Number.isFinite(val2)) {
-                    setText2(String(Number(val2.toFixed(spec2.decimals))));
-                  }
-                }}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setText2(raw);
-                  const n = parseFloat(raw);
-                  if (!Number.isNaN(n)) onVal2Change(n);
-                }}
-                className={`w-24 rounded-md border px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none focus:border-[#006B4E] ${
-                  darkChrome
-                    ? 'border-slate-700 bg-slate-900 text-slate-100'
-                    : 'border-slate-300 bg-white text-slate-900'
-                }`}
-              />
-              <span className="w-10 text-[11px] opacity-70">{spec2.unitLabel}</span>
-            </div>
-          </div>
-          <input
-            type="range"
-            className="psychro-slider w-full"
-            min={spec2.min}
-            max={spec2.max}
-            step={spec2.step}
-            value={Math.max(spec2.min, Math.min(spec2.max, val2))}
-            onChange={(e) => onVal2Change(parseFloat(e.target.value))}
-          />
-        </div>
+      {/* All 7 Editable Property Cards */}
+      <section className="space-y-2">
+        {fields.map((f) => {
+          const idx = activeKeys.indexOf(f.key);
+          const isLocked = idx !== -1;
+          const numericVal = getPropValue(state, f.key);
+          const isW = f.key === 'W';
 
-        {/* Validation Warnings */}
-        {warnings.length > 0 && (
-          <div className="mt-3 space-y-1 rounded-lg border border-amber-400/60 bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-            {warnings.map((w) => (
-              <div key={w} className="flex items-start gap-1.5">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                <span>{t.inputPanel.warnings[w]}</span>
+          return (
+            <div
+              key={f.key}
+              className={`rounded-xl border px-2.5 py-2 transition-all ${
+                isLocked
+                  ? darkChrome
+                    ? 'border-emerald-500/80 bg-emerald-950/30 shadow-xs'
+                    : 'border-[#006B4E] bg-emerald-50/45 shadow-xs'
+                  : darkChrome
+                    ? 'border-slate-800 bg-slate-800/45 hover:border-slate-700'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onPromoteKey(f.key)}
+                    title={
+                      isTh
+                        ? 'ล็อกค่านี้เป็นค่าตั้งต้นหลัก'
+                        : 'Lock this property as primary input'
+                    }
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors ${
+                      isLocked
+                        ? 'bg-[#006B4E] text-white'
+                        : darkChrome
+                          ? 'bg-slate-700/80 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
+                          : 'bg-slate-100 text-slate-400 hover:bg-slate-200 hover:text-slate-700'
+                    }`}
+                  >
+                    {isLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                  </button>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold">{f.label}</span>
+                      {isLocked ? (
+                        <span className="shrink-0 rounded bg-[#006B4E]/15 px-1.5 py-0.2 text-[9.5px] font-bold text-[#006B4E] dark:bg-emerald-500/20 dark:text-emerald-300">
+                          {isTh ? `ค่าที่ ${idx + 1}` : `In ${idx + 1}`}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 text-[9.5px] opacity-45">
+                          {isTh ? 'อัตโนมัติ' : 'Auto'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Primary Numeric Input */}
+                <div className="flex shrink-0 items-center gap-1">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={f.label}
+                    value={drafts[f.key] ?? numericVal.toFixed(f.decimals)}
+                    onFocus={(e) => {
+                      setFocusedField(f.key);
+                      e.currentTarget.select();
+                    }}
+                    onBlur={() => {
+                      setFocusedField((cur) => (cur === f.key ? null : cur));
+                    }}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setDrafts((d) => ({ ...d, [f.key]: raw }));
+                      const n = parseFloat(raw);
+                      if (!Number.isNaN(n)) {
+                        onEditProperty(f.key, n);
+                      }
+                    }}
+                    className={`w-[88px] rounded-md border px-2 py-1 text-right font-mono-num text-xs font-bold outline-none transition-colors focus:border-[#006B4E] ${
+                      isLocked
+                        ? `${f.accent} ${
+                            darkChrome
+                              ? 'border-emerald-600/60 bg-slate-900'
+                              : 'border-emerald-300 bg-white'
+                          }`
+                        : darkChrome
+                          ? 'border-slate-700 bg-slate-900/80 text-slate-200'
+                          : 'border-slate-200 bg-slate-50/70 text-slate-800 focus:bg-white'
+                    }`}
+                  />
+                  <span className="w-11 text-[10.5px] font-medium opacity-70">{f.unitLabel}</span>
+                </div>
               </div>
-            ))}
-          </div>
-        )}
 
-        <p className="mt-2.5 text-[11px] opacity-65">{t.inputPanel.clickChartHint}</p>
+              {/* Extra direct gr/lb or g/kg input synced 1:1 with W */}
+              {isW && (
+                <div className="mt-1.5 flex items-center justify-end gap-1 border-t border-slate-200/50 pt-1.5 dark:border-slate-700/50">
+                  <span className="mr-auto pl-6 text-[10.5px] opacity-65">
+                    {isTh ? 'หรือกรอกเป็นหน่วยย่อย' : 'or enter directly in'}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={t.units.wSecondary[unit]}
+                    value={drafts.W_SEC ?? state.wDisplay.toFixed(1)}
+                    onFocus={(e) => {
+                      setFocusedField('W_SEC');
+                      e.currentTarget.select();
+                    }}
+                    onBlur={() => {
+                      setFocusedField((cur) => (cur === 'W_SEC' ? null : cur));
+                    }}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setDrafts((d) => ({ ...d, W_SEC: raw }));
+                      const n = parseFloat(raw);
+                      if (!Number.isNaN(n)) {
+                        onEditProperty('W', n / wSecFactor);
+                      }
+                    }}
+                    className={`w-[88px] rounded-md border px-2 py-0.5 text-right font-mono-num text-xs font-semibold outline-none focus:border-[#006B4E] ${
+                      darkChrome
+                        ? 'border-slate-700 bg-slate-900 text-emerald-300'
+                        : 'border-slate-200 bg-white text-emerald-700'
+                    }`}
+                  />
+                  <span className="w-11 text-[10.5px] font-medium opacity-70">
+                    {t.units.wSecondary[unit]}
+                  </span>
+                </div>
+              )}
+
+              {/* Range slider shown on the 2 active inputs for quick tactile tuning */}
+              {isLocked && (
+                <div className="mt-1.5 px-0.5">
+                  <input
+                    type="range"
+                    className="psychro-slider w-full"
+                    min={f.min}
+                    max={f.max}
+                    step={f.step}
+                    value={Math.max(f.min, Math.min(f.max, numericVal))}
+                    onChange={(e) => onEditProperty(f.key, parseFloat(e.target.value))}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
       </section>
 
       {/* Pin Current State Form */}
@@ -389,34 +414,8 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             <span>{t.inputPanel.pinPoint}</span>
           </button>
         </div>
+        <p className="mt-2 text-[11px] opacity-65">{t.inputPanel.clickChartHint}</p>
       </form>
-
-      {/* All 7 Moist-Air Properties Readout */}
-      <section>
-        <h3 className="mb-2 text-xs font-bold uppercase tracking-wide opacity-75">
-          {t.inputPanel.propertiesTitle}
-        </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {propCards.map((item) => (
-            <div
-              key={item.label}
-              className={`rounded-xl border px-2.5 py-2 ${cardClass} ${
-                item.spanTwo ? 'col-span-2' : ''
-              }`}
-            >
-              <div className="truncate text-[10px] font-medium opacity-70">{item.label}</div>
-              <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                <span className={`font-mono-num text-sm font-bold ${item.accent}`}>
-                  {item.value}
-                </span>
-                <span className="truncate font-mono-num text-[10px] opacity-70">
-                  {item.unitText}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* Collapsible Advanced: Altitude / Barometric Pressure (Sea Level Locked by Default) */}
       <section className={`rounded-xl border ${cardClass}`}>

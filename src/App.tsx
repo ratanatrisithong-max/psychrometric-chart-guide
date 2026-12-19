@@ -4,11 +4,13 @@ import { th } from './i18n/th';
 import { en } from './i18n/en';
 import { Language } from './i18n/types';
 import {
-  InputPair,
-  PsychroState,
+  PropKey,
   STD_PRESSURE_KPA,
   UnitSystem,
+  arePropsIndependent,
   convertStateUnit,
+  getPropValue,
+  solveFromAnyPair,
   solvePsychroState,
 } from './lib/psychrometrics';
 import {
@@ -30,23 +32,6 @@ import { StatesSummaryTable } from './components/StatesSummaryTable';
 import { ExamFormulaModal } from './components/ExamFormulaModal';
 
 type SidebarTab = 'state' | 'process' | 'guide';
-
-function extractPairValues(state: PsychroState, pair: InputPair): [number, number] {
-  switch (pair) {
-    case 'DB_RH':
-      return [state.db, state.rh];
-    case 'DB_WB':
-      return [state.db, state.wb];
-    case 'DB_W':
-      return [state.db, state.w];
-    case 'DB_DP':
-      return [state.db, state.dp];
-    case 'DB_h':
-      return [state.db, state.h];
-    case 'WB_RH':
-      return [state.wb, state.rh];
-  }
-}
 
 export function App() {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -77,8 +62,11 @@ export function App() {
       Math.abs(initialUrl.pressureKpa - STD_PRESSURE_KPA) > 0.05
   );
 
-  // Active state input pair + values (clean manual entry starting at standard room comfort state)
-  const [pair, setPair] = useState<InputPair>(initialUrl.pair ?? 'DB_RH');
+  // Active state: any 2 independent properties from {DB, WB, RH, W, DP, h, v}
+  // activeKeys[0] is the most recently edited property; activeKeys[1] is the second locked property
+  const [activeKeys, setActiveKeys] = useState<[PropKey, PropKey]>(
+    initialUrl.keys ?? ['DB', 'RH']
+  );
   const [val1, setVal1] = useState<number>(initialUrl.val1 ?? (initialUnit === 'SI' ? 25 : 75));
   const [val2, setVal2] = useState<number>(initialUrl.val2 ?? 50);
 
@@ -138,10 +126,10 @@ export function App() {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  // Solve active thermodynamic state
+  // Solve active thermodynamic state from ANY 2 independent properties
   const solveResult = useMemo(
-    () => solvePsychroState(pair, val1, val2, unit, pressureKpa),
-    [pair, val1, val2, unit, pressureKpa]
+    () => solveFromAnyPair(activeKeys[0], val1, activeKeys[1], val2, unit, pressureKpa),
+    [activeKeys, val1, val2, unit, pressureKpa]
   );
   const activeState = solveResult.state;
 
@@ -400,10 +388,9 @@ export function App() {
   const handleUnitChange = (nextUnit: UnitSystem) => {
     if (nextUnit === unit) return;
     const convertedActive = convertStateUnit(activeState, nextUnit);
-    const [n1, n2] = extractPairValues(convertedActive, pair);
     setUnit(nextUnit);
-    setVal1(n1);
-    setVal2(n2);
+    setVal1(getPropValue(convertedActive, activeKeys[0]));
+    setVal2(getPropValue(convertedActive, activeKeys[1]));
     setPinnedPoints((prev) =>
       prev.map((pt) => ({ ...pt, state: convertStateUnit(pt.state, nextUnit) }))
     );
@@ -413,18 +400,45 @@ export function App() {
     );
   };
 
-  const handlePairChange = (nextPair: InputPair) => {
-    const [n1, n2] = extractPairValues(activeState, nextPair);
-    setPair(nextPair);
-    setVal1(n1);
-    setVal2(n2);
+  /**
+   * Edit ANY of the 7 property fields directly:
+   * - If editing one of the 2 currently active inputs, promote it to index 0 and update its value.
+   * - If editing one of the 5 auto-calculated fields, pair it with the most recent independent input!
+   */
+  const handleEditProperty = (key: PropKey, newValue: number) => {
+    const [k0, k1] = activeKeys;
+    if (key === k0) {
+      setVal1(newValue);
+      return;
+    }
+    if (key === k1) {
+      // Promote edited field to primary (index 0) so the NEXT field edited pairs with it naturally
+      setActiveKeys([k1, k0]);
+      setVal1(newValue);
+      setVal2(getPropValue(activeState, k0));
+      return;
+    }
+    // Editing a brand-new property: pair with k0 if independent, else with k1 (guards W+DP dependence)
+    const partner = arePropsIndependent(key, k0) ? k0 : k1;
+    setActiveKeys([key, partner]);
+    setVal1(newValue);
+    setVal2(getPropValue(activeState, partner));
+  };
+
+  /** Clicking the lock icon on any card pins that property as primary input (index 0) */
+  const handlePromoteKey = (key: PropKey) => {
+    const [k0, k1] = activeKeys;
+    if (key === k0) return;
+    const partner = key === k1 ? k0 : arePropsIndependent(key, k0) ? k0 : k1;
+    setActiveKeys([key, partner]);
+    setVal1(getPropValue(activeState, key));
+    setVal2(getPropValue(activeState, partner));
   };
 
   const handleChartClickState = (db: number, w: number) => {
     const clicked = solvePsychroState('DB_W', db, w, unit, pressureKpa).state;
-    const [n1, n2] = extractPairValues(clicked, pair);
-    setVal1(n1);
-    setVal2(n2);
+    setVal1(getPropValue(clicked, activeKeys[0]));
+    setVal2(getPropValue(clicked, activeKeys[1]));
   };
 
   const handlePinPoint = (customLabel: string, color: string) => {
@@ -449,7 +463,7 @@ export function App() {
     const search = encodeStateToSearch({
       unit,
       lang,
-      pair,
+      keys: activeKeys,
       val1,
       val2,
       step: guideStep,
@@ -481,7 +495,7 @@ export function App() {
       pressureKpa,
       layers,
       activeState,
-      activePair: pair,
+      activeKeys,
       pinnedPoints: syncedPinnedPoints,
       processOverlay,
       guideStep,
@@ -512,7 +526,7 @@ export function App() {
     setGuidePlaying(false);
     setGuideStep(null);
     setProcessMode('two_point');
-    setPair('DB_RH');
+    setActiveKeys(['DB', 'RH']);
     if (unit === 'IP') {
       setVal1(75);
       setVal2(50);
@@ -571,18 +585,16 @@ export function App() {
         {activeTab === 'state' && (
           <InputPanel
             t={t}
+            lang={lang}
             unit={unit}
             darkChrome={darkChrome}
-            pair={pair}
-            val1={val1}
-            val2={val2}
+            activeKeys={activeKeys}
             state={activeState}
             warnings={solveResult.warnings}
             pressureKpa={pressureKpa}
             altitudeUnlocked={altitudeUnlocked}
-            onPairChange={handlePairChange}
-            onVal1Change={(v) => setVal1(v)}
-            onVal2Change={(v) => setVal2(v)}
+            onEditProperty={handleEditProperty}
+            onPromoteKey={handlePromoteKey}
             onPinPoint={handlePinPoint}
             onToggleAltitudeUnlock={() => setAltitudeUnlocked((u) => !u)}
             onPressureKpaChange={setPressureKpa}
@@ -611,9 +623,8 @@ export function App() {
             mixingResult={mixingResult}
             coilMetrics={coilMetrics}
             onFocusPoint={(pt) => {
-              const [n1, n2] = extractPairValues(pt.state, pair);
-              setVal1(n1);
-              setVal2(n2);
+              setVal1(getPropValue(pt.state, activeKeys[0]));
+              setVal2(getPropValue(pt.state, activeKeys[1]));
             }}
             onRemovePoint={(id) =>
               setPinnedPoints((prev) => prev.filter((p) => p.id !== id))
@@ -703,7 +714,7 @@ export function App() {
             snapToGrid={snapToGrid}
             onToggleSnap={() => setSnapToGrid((s) => !s)}
             onToggleLayer={(key) => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
-            activePair={pair}
+            activeKeys={activeKeys}
             activeState={activeState}
             pinnedPoints={syncedPinnedPoints}
             processOverlay={processOverlay}
@@ -741,9 +752,8 @@ export function App() {
               pinnedPoints={syncedPinnedPoints}
               derivedMarkers={processOverlay?.derivedMarkers}
               onFocusState={(st) => {
-                const [n1, n2] = extractPairValues(st, pair);
-                setVal1(n1);
-                setVal2(n2);
+                setVal1(getPropValue(st, activeKeys[0]));
+                setVal2(getPropValue(st, activeKeys[1]));
               }}
               onClose={() => setTableOpen(false)}
             />

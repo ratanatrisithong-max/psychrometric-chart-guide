@@ -22,7 +22,7 @@ import {
 } from './chartRenderer';
 import {
   ENTHALPY_CONST,
-  InputPair,
+  PropKey,
   PsychroState,
   fToC,
   kpaToPsia,
@@ -146,10 +146,10 @@ function drawAnimatedPolyline(
   ctx.restore();
 }
 
-/** Build polyline points for a given property passing through state P */
+/** Build polyline points for any of the 7 properties passing through state P */
 function getPropertyCurvePoints(
   tf: ChartTransform,
-  prop: 'DB' | 'RH' | 'WB' | 'W' | 'DP' | 'h',
+  prop: PropKey,
   state: PsychroState
 ): Point2D[] {
   const c = ENTHALPY_CONST[tf.unit];
@@ -198,6 +198,22 @@ function getPropertyCurvePoints(
     return pts;
   }
 
+  if (prop === 'v') {
+    const pPsia = kpaToPsia(state.pressureKpa);
+    for (let i = 0; i <= 30; i++) {
+      const w = (c.wMax * i) / 30;
+      const db =
+        tf.unit === 'IP'
+          ? (state.v * pPsia) / (0.370486 * (1 + 1.607858 * w)) - 459.67
+          : (state.v * state.pressureKpa) / (0.287042 * (1 + 1.607858 * w)) - 273.15;
+      const ws = satHumidityRatio(tf.unit === 'IP' ? fToC(db) : db, state.pressureKpa);
+      if (db >= c.dbMin && db <= c.dbMax && w <= ws + 0.0004) {
+        pts.push(tf.dbWToPx(db, w));
+      }
+    }
+    return pts;
+  }
+
   // Enthalpy h
   const ep = enthalpyLineEndpoints(state.h, tf.unit, state.pressureKpa);
   if (ep) {
@@ -206,20 +222,25 @@ function getPropertyCurvePoints(
   return [];
 }
 
-function pairToProps(pair: InputPair): ['DB' | 'WB', 'RH' | 'WB' | 'W' | 'DP' | 'h'] {
-  switch (pair) {
-    case 'DB_RH':
-      return ['DB', 'RH'];
-    case 'DB_WB':
-      return ['DB', 'WB'];
-    case 'DB_W':
-      return ['DB', 'W'];
-    case 'DB_DP':
-      return ['DB', 'DP'];
-    case 'DB_h':
-      return ['DB', 'h'];
-    case 'WB_RH':
-      return ['WB', 'RH'];
+function formatPropBadge(prop: PropKey, state: PsychroState, unit: 'IP' | 'SI'): string {
+  const unitT = unit === 'IP' ? '°F' : '°C';
+  const unitH = unit === 'IP' ? 'Btu/lb' : 'kJ/kg';
+  const unitV = unit === 'IP' ? 'ft³/lb' : 'm³/kg';
+  switch (prop) {
+    case 'DB':
+      return `DB = ${state.db.toFixed(1)}${unitT}`;
+    case 'WB':
+      return `WB = ${state.wb.toFixed(1)}${unitT}`;
+    case 'RH':
+      return `RH = ${state.rh.toFixed(1)}%`;
+    case 'W':
+      return `W = ${state.w.toFixed(5)}`;
+    case 'DP':
+      return `DP = ${state.dp.toFixed(1)}${unitT}`;
+    case 'h':
+      return `h = ${state.h.toFixed(2)} ${unitH}`;
+    case 'v':
+      return `v = ${state.v.toFixed(unit === 'IP' ? 2 : 3)} ${unitV}`;
   }
 }
 
@@ -229,7 +250,7 @@ export interface GuideRenderContext {
   elapsedMs: number;
   /** Continuous clock ms (for subtle pulse) */
   nowMs: number;
-  activePair: InputPair;
+  activeKeys: [PropKey, PropKey];
   activeState: PsychroState;
   secondState: PsychroState | null;
   lang: Language;
@@ -241,7 +262,7 @@ export function renderGuideOverlay(
   tf: ChartTransform,
   gctx: GuideRenderContext
 ) {
-  const { step, elapsedMs, nowMs, activePair, activeState, secondState, lang, showSecondaryW } = gctx;
+  const { step, elapsedMs, nowMs, activeKeys, activeState, secondState, lang, showSecondaryW } = gctx;
   const c = ENTHALPY_CONST[tf.unit];
   const animT = easeOutCubic(elapsedMs / 950);
   const pulse = 0.5 + 0.5 * Math.sin(nowMs / 240);
@@ -330,13 +351,10 @@ export function renderGuideOverlay(
 
     case 1: {
       // Locate Input #1 line
-      const [p1Type] = pairToProps(activePair);
+      const p1Type = activeKeys[0];
       const line1 = getPropertyCurvePoints(tf, p1Type, activeState);
       drawAnimatedPolyline(ctx, line1, animT, '#2563EB', 3.6, true);
-      const label =
-        p1Type === 'DB'
-          ? `DB = ${activeState.db.toFixed(1)}${unitT}`
-          : `WB = ${activeState.wb.toFixed(1)}${unitT}`;
+      const label = formatPropBadge(p1Type, activeState, tf.unit);
       const anchor = line1[Math.floor(line1.length * 0.45)] ?? pPx;
       drawBadge(ctx, label, anchor.x + 48, anchor.y, '#2563EB');
       break;
@@ -344,7 +362,7 @@ export function renderGuideOverlay(
 
     case 2: {
       // Locate Input #2 line + intersect at pulsing Point P
-      const [p1Type, p2Type] = pairToProps(activePair);
+      const [p1Type, p2Type] = activeKeys;
       const line1 = getPropertyCurvePoints(tf, p1Type, activeState);
       const line2 = getPropertyCurvePoints(tf, p2Type, activeState);
       drawAnimatedPolyline(ctx, line1, 1, '#2563EB', 2.4, false, true);
@@ -367,17 +385,7 @@ export function renderGuideOverlay(
       ctx.stroke();
       ctx.restore();
 
-      const p2ValText =
-        p2Type === 'RH'
-          ? `RH = ${activeState.rh.toFixed(1)}%`
-          : p2Type === 'WB'
-            ? `WB = ${activeState.wb.toFixed(1)}${unitT}`
-            : p2Type === 'W'
-              ? `W = ${activeState.w.toFixed(4)}`
-              : p2Type === 'DP'
-                ? `DP = ${activeState.dp.toFixed(1)}${unitT}`
-                : `h = ${activeState.h.toFixed(1)} ${unitH}`;
-      drawBadge(ctx, `P (${p2ValText})`, pPx.x, pPx.y - 26, '#EA580C');
+      drawBadge(ctx, `P (${formatPropBadge(p2Type, activeState, tf.unit)})`, pPx.x, pPx.y - 26, '#EA580C');
       break;
     }
 

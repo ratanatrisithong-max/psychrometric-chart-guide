@@ -14,7 +14,7 @@ import {
 import { renderGuideOverlay } from '../lib/guideRenderer';
 import {
   ENTHALPY_CONST,
-  InputPair,
+  PropKey,
   PsychroState,
   UnitSystem,
   buildStateFromDbWC,
@@ -35,7 +35,7 @@ interface ChartCanvasProps {
   snapToGrid: boolean;
   onToggleSnap: () => void;
   onToggleLayer: (key: keyof ChartLayerToggles) => void;
-  activePair: InputPair;
+  activeKeys: [PropKey, PropKey];
   activeState: PsychroState;
   pinnedPoints: PinnedPoint[];
   processOverlay: ProcessOverlayData | null;
@@ -60,7 +60,7 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
   snapToGrid,
   onToggleSnap,
   onToggleLayer,
-  activePair,
+  activeKeys,
   activeState,
   pinnedPoints,
   processOverlay,
@@ -422,7 +422,7 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
           step: guideStep,
           elapsedMs: now - stepStartRef.current,
           nowMs: now,
-          activePair,
+          activeKeys,
           activeState,
           secondState: secondGuideState,
           lang,
@@ -442,7 +442,7 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
     viewport,
     layers,
     transform,
-    activePair,
+    activeKeys,
     activeState,
     pinnedPoints,
     hoverState,

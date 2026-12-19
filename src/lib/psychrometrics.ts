@@ -6,6 +6,8 @@
 
 export type UnitSystem = 'IP' | 'SI';
 
+export type PropKey = 'DB' | 'WB' | 'RH' | 'W' | 'DP' | 'h' | 'v';
+
 export type InputPair = 'DB_RH' | 'DB_WB' | 'DB_W' | 'DB_DP' | 'DB_h' | 'WB_RH';
 
 export interface PsychroState {
@@ -47,6 +49,8 @@ export type PsychroWarningCode =
   | 'W_NEGATIVE'
   | 'H_BELOW_DRY_AIR'
   | 'H_SUPERSATURATED'
+  | 'V_OUT_OF_RANGE'
+  | 'INDEPENDENT_PAIR_REQUIRED'
   | 'OUT_OF_CHART_RANGE';
 
 export interface SolveResult {
@@ -477,6 +481,355 @@ export function solvePsychroState(
       const w = Math.max(0, wFromDbWbC(dbC, wbC, pressureKpa));
       const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
       return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+  }
+}
+
+/** Extract a single property value from PsychroState by PropKey */
+export function getPropValue(state: PsychroState, key: PropKey): number {
+  switch (key) {
+    case 'DB':
+      return state.db;
+    case 'WB':
+      return state.wb;
+    case 'RH':
+      return state.rh;
+    case 'W':
+      return state.w;
+    case 'DP':
+      return state.dp;
+    case 'h':
+      return state.h;
+    case 'v':
+      return state.v;
+  }
+}
+
+/** Check whether two property keys are thermodynamically independent (W and DP both map 1:1 to Pw) */
+export function arePropsIndependent(a: PropKey, b: PropKey): boolean {
+  if (a === b) return false;
+  if ((a === 'W' && b === 'DP') || (a === 'DP' && b === 'W')) return false;
+  return true;
+}
+
+/**
+ * Universal solver for ANY independent pair of the 7 moist-air properties:
+ * {DB, WB, RH, W, DP, h, v} (all 20 independent combinations).
+ */
+export function solveFromAnyPair(
+  key1: PropKey,
+  val1: number,
+  key2: PropKey,
+  val2: number,
+  unit: UnitSystem,
+  pressureKpa = STD_PRESSURE_KPA
+): SolveResult {
+  // Normalize order using canonical priority: DB, WB, RH, W, DP, h, v
+  const order: PropKey[] = ['DB', 'WB', 'RH', 'W', 'DP', 'h', 'v'];
+  let kA = key1;
+  let vA = val1;
+  let kB = key2;
+  let vB = val2;
+  if (order.indexOf(kA) > order.indexOf(kB)) {
+    [kA, kB] = [kB, kA];
+    [vA, vB] = [vB, vA];
+  }
+
+  const pairTag = `${kA}_${kB}`;
+  const toC = (t: number) => (unit === 'IP' ? fToC(t) : t);
+  const warnings: PsychroWarningCode[] = [];
+
+  // Delegate the 6 core pairs directly
+  if (
+    pairTag === 'DB_RH' ||
+    pairTag === 'DB_WB' ||
+    pairTag === 'DB_W' ||
+    pairTag === 'DB_DP' ||
+    pairTag === 'DB_h' ||
+    pairTag === 'WB_RH'
+  ) {
+    return solvePsychroState(pairTag as InputPair, vA, vB, unit, pressureKpa);
+  }
+
+  // Dependent pair guard (W and DP cannot independently define DB)
+  if (!arePropsIndependent(kA, kB)) {
+    warnings.push('INDEPENDENT_PAIR_REQUIRED');
+    const dpC = kA === 'DP' ? toC(vA) : dewPointFromVaporPressureC(vaporPressureFromW(Math.max(0, vA), pressureKpa));
+    const w = kA === 'W' ? Math.max(0, vA) : wFromVaporPressure(satVaporPressureKpa(dpC), pressureKpa);
+    const state = buildStateFromDbWC(Math.max(dpC, 20), w, unit, pressureKpa, warnings);
+    return { state, warnings: state.warnings, valid: false };
+  }
+
+  const vFromDbWC = (dbC: number, w: number) =>
+    unit === 'IP'
+      ? specificVolumeIP(cToF(dbC), w, pressureKpa)
+      : specificVolumeSI(dbC, w, pressureKpa);
+
+  const hFromDbWC = (dbC: number, w: number) =>
+    unit === 'IP' ? enthalpyIP(cToF(dbC), w) : enthalpySI(dbC, w);
+
+  switch (pairTag) {
+    case 'DB_v': {
+      const dbC = toC(vA);
+      const vTarget = vB;
+      const vDry = vFromDbWC(dbC, 0);
+      const ws = satHumidityRatio(dbC, pressureKpa);
+      const vSat = vFromDbWC(dbC, ws);
+      let w = (vTarget / vDry - 1) / 1.607858;
+      if (vTarget < vDry - 1e-5) {
+        warnings.push('V_OUT_OF_RANGE');
+        w = 0;
+      } else if (vTarget > vSat + 1e-5) {
+        warnings.push('V_OUT_OF_RANGE');
+        w = ws;
+      }
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'WB_W':
+    case 'WB_DP': {
+      const wbC = toC(vA);
+      const w =
+        pairTag === 'WB_W'
+          ? Math.max(0, vB)
+          : wFromVaporPressure(satVaporPressureKpa(toC(vB)), pressureKpa);
+      if (pairTag === 'WB_W' && vB < 0) warnings.push('W_NEGATIVE');
+      const wsStar = satHumidityRatio(wbC, pressureKpa);
+      if (w > wsStar + 1e-6) {
+        warnings.push('W_SUPERSATURATED');
+        const state = buildStateFromDbWC(wbC, wsStar, unit, pressureKpa, warnings);
+        return { state, warnings: state.warnings, valid: false };
+      }
+      let dbC: number;
+      if (wbC >= 0) {
+        dbC =
+          ((2501 - 2.326 * wbC) * wsStar + 1.006 * wbC - w * (2501 - 4.186 * wbC)) /
+          (1.006 + 1.86 * w);
+      } else {
+        dbC =
+          ((2830 - 0.24 * wbC) * wsStar + 1.006 * wbC - w * (2830 - 2.1 * wbC)) /
+          (1.006 + 1.86 * w);
+      }
+      if (dbC < wbC) {
+        dbC = wbC;
+        warnings.push('WB_GT_DB');
+      }
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'WB_h': {
+      const wbC = toC(vA);
+      const hTarget = vB;
+      const wsStar = satHumidityRatio(wbC, pressureKpa);
+      const hAtSat = hFromDbWC(wbC, wsStar);
+
+      // Find max DB along constant WB where W >= 0
+      let maxDbC = wbC;
+      while (maxDbC < 140 && wFromDbWbC(maxDbC + 2, wbC, pressureKpa) > 0) {
+        maxDbC += 2;
+      }
+      const hAtDry = hFromDbWC(maxDbC, Math.max(0, wFromDbWbC(maxDbC, wbC, pressureKpa)));
+      const hLo = Math.min(hAtSat, hAtDry);
+      const hHi = Math.max(hAtSat, hAtDry);
+
+      if (hTarget < hLo - 1e-3 || hTarget > hHi + 1e-3) {
+        warnings.push(hTarget > hHi ? 'H_SUPERSATURATED' : 'H_BELOW_DRY_AIR');
+      }
+      const clampedH = Math.max(hLo, Math.min(hHi, hTarget));
+      const hDecreasesWithDb = hAtDry <= hAtSat;
+
+      let lo = wbC;
+      let hi = maxDbC;
+      for (let i = 0; i < 48; i++) {
+        const mid = 0.5 * (lo + hi);
+        const wMid = Math.max(0, wFromDbWbC(mid, wbC, pressureKpa));
+        const hMid = hFromDbWC(mid, wMid);
+        if (hDecreasesWithDb ? hMid > clampedH : hMid < clampedH) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      const dbC = 0.5 * (lo + hi);
+      const w = Math.max(0, wFromDbWbC(dbC, wbC, pressureKpa));
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'WB_v': {
+      const wbC = toC(vA);
+      const vTarget = vB;
+      const wsStar = satHumidityRatio(wbC, pressureKpa);
+      const vMin = vFromDbWC(wbC, wsStar);
+
+      // Upper bound where W reaches 0 along constant WB
+      let maxDbC = wbC;
+      while (maxDbC < 140 && wFromDbWbC(maxDbC + 2, wbC, pressureKpa) > 0) {
+        maxDbC += 2;
+      }
+      const vMax = vFromDbWC(maxDbC, Math.max(0, wFromDbWbC(maxDbC, wbC, pressureKpa)));
+      if (vTarget < vMin - 1e-4 || vTarget > vMax + 1e-4) {
+        warnings.push('V_OUT_OF_RANGE');
+      }
+      const clampedV = Math.max(vMin, Math.min(vMax, vTarget));
+
+      let lo = wbC;
+      let hi = maxDbC;
+      for (let i = 0; i < 48; i++) {
+        const mid = 0.5 * (lo + hi);
+        const wMid = Math.max(0, wFromDbWbC(mid, wbC, pressureKpa));
+        if (vFromDbWC(mid, wMid) < clampedV) lo = mid;
+        else hi = mid;
+      }
+      const dbC = 0.5 * (lo + hi);
+      const w = Math.max(0, wFromDbWbC(dbC, wbC, pressureKpa));
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'RH_W':
+    case 'RH_DP': {
+      let rh = vA;
+      if (rh <= 0 || rh > 100) {
+        warnings.push('RH_OUT_OF_RANGE');
+        rh = Math.max(0.5, Math.min(100, rh));
+      }
+      const pw =
+        pairTag === 'RH_W'
+          ? vaporPressureFromW(Math.max(0, vB), pressureKpa)
+          : satVaporPressureKpa(toC(vB));
+      if (pairTag === 'RH_W' && vB < 0) warnings.push('W_NEGATIVE');
+      const pwsNeeded = pw / (rh / 100);
+      const dbC = dewPointFromVaporPressureC(pwsNeeded);
+      const w = wFromVaporPressure(pw, pressureKpa);
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'RH_h': {
+      let rh = vA;
+      if (rh < 0 || rh > 100) {
+        warnings.push('RH_OUT_OF_RANGE');
+        rh = Math.max(0, Math.min(100, rh));
+      }
+      const hTarget = vB;
+      let lo = -50;
+      let hi = 100;
+      const hAtDb = (dbC: number) => {
+        const w = wFromVaporPressure((rh / 100) * satVaporPressureKpa(dbC), pressureKpa);
+        return hFromDbWC(dbC, w);
+      };
+      for (let i = 0; i < 52; i++) {
+        const mid = 0.5 * (lo + hi);
+        if (hAtDb(mid) < hTarget) lo = mid;
+        else hi = mid;
+      }
+      const dbC = 0.5 * (lo + hi);
+      const w = wFromVaporPressure((rh / 100) * satVaporPressureKpa(dbC), pressureKpa);
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'RH_v': {
+      let rh = vA;
+      if (rh < 0 || rh > 100) {
+        warnings.push('RH_OUT_OF_RANGE');
+        rh = Math.max(0, Math.min(100, rh));
+      }
+      const vTarget = vB;
+      let lo = -50;
+      let hi = 100;
+      const vAtDb = (dbC: number) => {
+        const w = wFromVaporPressure((rh / 100) * satVaporPressureKpa(dbC), pressureKpa);
+        return vFromDbWC(dbC, w);
+      };
+      if (vTarget < vAtDb(lo) || vTarget > vAtDb(hi)) {
+        warnings.push('V_OUT_OF_RANGE');
+      }
+      for (let i = 0; i < 52; i++) {
+        const mid = 0.5 * (lo + hi);
+        if (vAtDb(mid) < vTarget) lo = mid;
+        else hi = mid;
+      }
+      const dbC = 0.5 * (lo + hi);
+      const w = wFromVaporPressure((rh / 100) * satVaporPressureKpa(dbC), pressureKpa);
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'W_h':
+    case 'DP_h': {
+      const w =
+        pairTag === 'W_h'
+          ? vA
+          : wFromVaporPressure(satVaporPressureKpa(toC(vA)), pressureKpa);
+      return solveFromHW(vB, w, unit, pressureKpa);
+    }
+
+    case 'W_v':
+    case 'DP_v': {
+      const w =
+        pairTag === 'W_v'
+          ? Math.max(0, vA)
+          : wFromVaporPressure(satVaporPressureKpa(toC(vA)), pressureKpa);
+      if (pairTag === 'W_v' && vA < 0) warnings.push('W_NEGATIVE');
+      const vTarget = vB;
+      const dbC =
+        unit === 'IP'
+          ? fToC((vTarget * kpaToPsia(pressureKpa)) / (0.370486 * (1 + 1.607858 * w)) - 459.67)
+          : (vTarget * pressureKpa) / (0.287042 * (1 + 1.607858 * w)) - 273.15;
+      const state = buildStateFromDbWC(dbC, w, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    case 'h_v': {
+      const hTarget = vA;
+      const vTarget = vB;
+      const c = ENTHALPY_CONST[unit];
+      // Find saturated state at hTarget (maximum W along constant enthalpy)
+      let loC = -50;
+      let hiC = 90;
+      for (let i = 0; i < 44; i++) {
+        const midC = 0.5 * (loC + hiC);
+        const wsMid = satHumidityRatio(midC, pressureKpa);
+        if (hFromDbWC(midC, wsMid) < hTarget) loC = midC;
+        else hiC = midC;
+      }
+      const satC = 0.5 * (loC + hiC);
+      const wMaxAtH = satHumidityRatio(satC, pressureKpa);
+      const dbDry = hTarget / c.cpa;
+      const dbDryC = unit === 'IP' ? fToC(dbDry) : dbDry;
+
+      const vAtDry = vFromDbWC(dbDryC, 0);
+      const vAtSat = vFromDbWC(satC, wMaxAtH);
+
+      if (vTarget < Math.min(vAtDry, vAtSat) - 1e-4 || vTarget > Math.max(vAtDry, vAtSat) + 1e-4) {
+        warnings.push('V_OUT_OF_RANGE');
+      }
+      const clampedV = Math.max(Math.min(vAtDry, vAtSat), Math.min(Math.max(vAtDry, vAtSat), vTarget));
+
+      // Along constant h, as W increases from 0 -> wMaxAtH, DB decreases -> v decreases monotonically
+      let loW = 0;
+      let hiW = wMaxAtH;
+      for (let i = 0; i < 50; i++) {
+        const midW = 0.5 * (loW + hiW);
+        const midDb = (hTarget - c.hg0 * midW) / (c.cpa + c.cpv * midW);
+        const midDbC = unit === 'IP' ? fToC(midDb) : midDb;
+        const vMid = vFromDbWC(midDbC, midW);
+        if (vMid > clampedV) loW = midW;
+        else hiW = midW;
+      }
+      const finalW = 0.5 * (loW + hiW);
+      const finalDb = (hTarget - c.hg0 * finalW) / (c.cpa + c.cpv * finalW);
+      const finalDbC = unit === 'IP' ? fToC(finalDb) : finalDb;
+      const state = buildStateFromDbWC(finalDbC, finalW, unit, pressureKpa, warnings);
+      return { state, warnings: state.warnings, valid: state.warnings.length === 0 };
+    }
+
+    default: {
+      return solvePsychroState('DB_RH', 75, 50, unit, pressureKpa);
     }
   }
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PropKey,
   STD_PRESSURE_KPA,
   altitudeFeetToKpa,
   altitudeMetersToKpa,
+  arePropsIndependent,
   convertStateUnit,
+  getPropValue,
+  solveFromAnyPair,
   solveFromHW,
   solvePsychroState,
 } from './psychrometrics';
@@ -95,5 +99,33 @@ describe('Psychrometric Engine — Sea-Level Reference States', () => {
     expect(p1600m).toBeCloseTo(83.5, 0);
     const p5280ft = altitudeFeetToKpa(5280);
     expect(p5280ft).toBeCloseTo(83.4, 0);
+  });
+
+  it('recovers identical state across all 20 independent property pairs in both IP and SI', () => {
+    const keys: PropKey[] = ['DB', 'WB', 'RH', 'W', 'DP', 'h', 'v'];
+    for (const unit of ['IP', 'SI'] as const) {
+      const ref =
+        unit === 'IP'
+          ? solvePsychroState('DB_RH', 78, 52, 'IP').state
+          : solvePsychroState('DB_RH', 26, 55, 'SI').state;
+
+      let testedPairs = 0;
+      for (let i = 0; i < keys.length; i++) {
+        for (let j = i + 1; j < keys.length; j++) {
+          const k1 = keys[i];
+          const k2 = keys[j];
+          if (!arePropsIndependent(k1, k2)) continue;
+          testedPairs++;
+          const res = solveFromAnyPair(k1, getPropValue(ref, k1), k2, getPropValue(ref, k2), unit);
+          expect(res.valid, `${unit} pair ${k1}+${k2}`).toBe(true);
+          expect(res.state.db, `${unit} ${k1}+${k2} DB`).toBeCloseTo(ref.db, 1);
+          expect(res.state.w, `${unit} ${k1}+${k2} W`).toBeCloseTo(ref.w, 4);
+          expect(res.state.rh, `${unit} ${k1}+${k2} RH`).toBeCloseTo(ref.rh, 1);
+          expect(res.state.h, `${unit} ${k1}+${k2} h`).toBeCloseTo(ref.h, 1);
+          expect(res.state.v, `${unit} ${k1}+${k2} v`).toBeCloseTo(ref.v, 2);
+        }
+      }
+      expect(testedPairs).toBe(20);
+    }
   });
 });

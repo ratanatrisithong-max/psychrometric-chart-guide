@@ -8,7 +8,7 @@ An educational HVAC engineering web application that renders a classic sea-level
 
 ## Features
 
-- **Thermodynamic Engine (`src/lib/psychrometrics.ts`)**: Accurate Hyland-Wexler (1983) saturation vapor pressure and standard moist-air equations (Sea Level default: `29.921 in. Hg` / `101.325 kPa`, with optional Advanced altitude/barometric pressure override). Supports all 6 input pairs: `(DB, RH)`, `(DB, WB)`, `(DB, W)`, `(DB, DP)`, `(DB, h)`, `(WB, RH)`.
+- **Thermodynamic Engine (`src/lib/psychrometrics.ts`)**: Accurate Hyland-Wexler (1983) saturation vapor pressure and standard moist-air equations (Sea Level default: `29.921 in. Hg` / `101.325 kPa`, with optional Advanced altitude/barometric pressure override). Supports direct editing of **all 7 properties** (`DB`, `WB`, `RH`, `W` / `gr/lb` / `g/kg`, `DP`, `h`, `v`) across all **20 independent property pairs**.
 - **Authentic Mollier Canvas Renderer (`src/lib/chartTransform.ts`, `src/lib/chartRenderer.ts`)**: High-DPI (`devicePixelRatio`) rendering with strictly straight & parallel constant-enthalpy lines, gently tilted dry-bulb isotherms, hatched upper-left enthalpy band + bottom/right extension ticks, specific volume labels, optional secondary `gr/lb` / `g/kg` scale, and a **mathematically exact top-left Protractor (`Qs/Qt` SHR & `Δh/ΔW`)**.
 - **Animated Step-by-Step Guide (Steps 0–8)**: Includes animated directional traces, pulsing Point P, translucent virtual ruler aligned across **both** enthalpy scales (Step 5), and a parallel dashed orange SHR ray on the protractor (Step 8).
 - **HVAC Process & Coil Calculator (`src/lib/processes.ts`)**: `2-Point (S → R)`, `Adiabatic Mixing (R – M – OA)`, and `Cooling Coil (M → S → ADP)` with `Qs`, `Ql`, `Qt`, `TR`, `SHR`, `Δh/ΔW`, `ADP`, `BF`, and `CF`.

@@ -10,7 +10,7 @@ import {
   renderDynamicOverlays,
 } from './chartRenderer';
 import { GuideRenderContext, renderGuideOverlay } from './guideRenderer';
-import { InputPair, PsychroState, UnitSystem } from './psychrometrics';
+import { PropKey, PsychroState, UnitSystem } from './psychrometrics';
 import { PinnedPoint } from './urlState';
 import { Language } from '../i18n/types';
 
@@ -19,7 +19,7 @@ export interface ExportPngOptions {
   pressureKpa: number;
   layers: ChartLayerToggles;
   activeState: PsychroState;
-  activePair: InputPair;
+  activeKeys: [PropKey, PropKey];
   pinnedPoints: PinnedPoint[];
   processOverlay: ProcessOverlayData | null;
   guideStep: number | null;
@@ -64,7 +64,7 @@ export function exportChartAsPng(opts: ExportPngOptions): void {
       step: opts.guideStep,
       elapsedMs: 2000,
       nowMs: 0,
-      activePair: opts.activePair,
+      activeKeys: opts.activeKeys,
       activeState: opts.activeState,
       secondState: opts.secondGuideState,
       lang: opts.lang,

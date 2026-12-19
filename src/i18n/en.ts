@@ -83,6 +83,8 @@ export const en: Translations = {
       W_NEGATIVE: 'Humidity ratio (W) cannot be negative — clamped to 0.',
       H_BELOW_DRY_AIR: 'Enthalpy is below dry-air enthalpy at this DB — clamped to W = 0.',
       H_SUPERSATURATED: 'Enthalpy exceeds saturated enthalpy at this DB — clamped to 100% RH.',
+      V_OUT_OF_RANGE: 'Specific volume (v) is outside the reachable physical range for this pair — clamped.',
+      INDEPENDENT_PAIR_REQUIRED: 'W and DP are directly dependent — pair with another property (DB, RH, WB, h, or v).',
       OUT_OF_CHART_RANGE: 'State lies outside the standard chart temperature/humidity range.',
     },
   },

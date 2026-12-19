@@ -2,7 +2,7 @@
  * Shareable URL Query-String State Encoder & Decoder
  */
 
-import { InputPair, PsychroState, STD_PRESSURE_KPA, UnitSystem, buildStateFromDbWC } from './psychrometrics';
+import { PropKey, PsychroState, STD_PRESSURE_KPA, UnitSystem, arePropsIndependent, buildStateFromDbWC } from './psychrometrics';
 import { ProcessMode } from './processes';
 
 export interface PinnedPoint {
@@ -15,7 +15,7 @@ export interface PinnedPoint {
 export interface ShareableAppState {
   unit: UnitSystem;
   lang: 'th' | 'en';
-  pair: InputPair;
+  keys: [PropKey, PropKey];
   val1: number;
   val2: number;
   step: number | null; // null = guide closed, 0..8 = active step
@@ -26,14 +26,14 @@ export interface ShareableAppState {
   pinned: Array<{ label: string; color: string; dbC: number; w: number }>;
 }
 
-const VALID_PAIRS: InputPair[] = ['DB_RH', 'DB_WB', 'DB_W', 'DB_DP', 'DB_h', 'WB_RH'];
+const VALID_KEYS: PropKey[] = ['DB', 'WB', 'RH', 'W', 'DP', 'h', 'v'];
 const VALID_MODES: ProcessMode[] = ['two_point', 'mixing', 'coil'];
 
 export function encodeStateToSearch(state: ShareableAppState): string {
   const params = new URLSearchParams();
   params.set('u', state.unit);
   params.set('lang', state.lang);
-  params.set('pair', state.pair);
+  params.set('pair', `${state.keys[0]}_${state.keys[1]}`);
   params.set('a', Number(state.val1.toFixed(5)).toString());
   params.set('b', Number(state.val2.toFixed(5)).toString());
   if (state.step !== null) params.set('step', String(state.step));
@@ -70,8 +70,18 @@ export function decodeStateFromSearch(search: string): Partial<ShareableAppState
   const lang = params.get('lang');
   if (lang === 'th' || lang === 'en') result.lang = lang;
 
-  const pair = params.get('pair') as InputPair | null;
-  if (pair && VALID_PAIRS.includes(pair)) result.pair = pair;
+  const pair = params.get('pair');
+  if (pair) {
+    const parts = pair.split('_') as [PropKey, PropKey];
+    if (
+      parts.length === 2 &&
+      VALID_KEYS.includes(parts[0]) &&
+      VALID_KEYS.includes(parts[1]) &&
+      arePropsIndependent(parts[0], parts[1])
+    ) {
+      result.keys = parts;
+    }
+  }
 
   const a = params.get('a');
   const b = params.get('b');
