@@ -15,10 +15,11 @@ import {
   solveVccFromTemperatures,
 } from '../lib/refrigerantProps';
 import { computeAircraftCabinAnalysis } from '../lib/aircraftAtmosphere';
+import { AirTsState, buildAcmTsCycle } from '../lib/airTsProps';
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
-import { AcmTsDiagram } from './CycleDiagrams';
 import { PhChartCanvas } from './PhChartCanvas';
+import { TsChartCanvas } from './TsChartCanvas';
 
 interface RefrigerationWorkspaceProps {
   lang: Language;
@@ -99,8 +100,8 @@ function makeDefaults(isSI: boolean, refrigerant: RefrigerantId = 'R134a'): Save
     hgEvap: roundDec(solved.hgEvap, 2).toString(),
     acmT1: isSI ? 20 : 68,
     acmT3: isSI ? 50 : 122,
-    acmPLow: 100,
-    acmPHigh: 200,
+    acmPLow: isSI ? 100 : 14.7,
+    acmPHigh: isSI ? 200 : 29.4,
     acmEtaC: 75,
     acmEtaT: 75,
     acmGamma: 1.4,
@@ -152,6 +153,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
   });
   const [showSteps, setShowSteps] = useState(false);
   const [inspectedPhState, setInspectedPhState] = useState<RefrigerantState | null>(null);
+  const [inspectedTsState, setInspectedTsState] = useState<AirTsState | null>(null);
 
   // Convert temperatures & re-solve P-h properties smoothly when TopBar unit (IP <-> SI) toggles
   useEffect(() => {
@@ -189,10 +191,13 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
         vccLoad: toSI ? roundDec(prev.vccLoad / 3412.14, 2) : Math.round(prev.vccLoad * 3412.14),
         acmT1: convT(prev.acmT1),
         acmT3: convT(prev.acmT3),
+        acmPLow: toSI ? roundDec(prev.acmPLow * 6.894757, 1) : roundDec(prev.acmPLow / 6.894757, 2),
+        acmPHigh: toSI ? roundDec(prev.acmPHigh * 6.894757, 1) : roundDec(prev.acmPHigh / 6.894757, 2),
         autoSyncPh: true,
       };
     });
     setInspectedPhState(null);
+    setInspectedTsState(null);
   }, [unit]);
 
   // Silent Auto-Save
@@ -238,6 +243,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     const defs = makeDefaults(isSI, state.refrigerant);
     setState(defs);
     setInspectedPhState(null);
+    setInspectedTsState(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -291,19 +297,18 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     ]
   );
 
-  const acmResult = useMemo(
-    () =>
-      computeAcmCycle({
-        unit,
-        t1: state.acmT1,
-        t3: state.acmT3,
-        pLow: state.acmPLow,
-        pHigh: state.acmPHigh,
-        gamma: state.acmGamma,
-        etaC: state.acmEtaC / 100,
-        etaT: state.acmEtaT / 100,
-        coolingLoad: state.acmLoad > 0 ? state.acmLoad : undefined,
-      }),
+  const acmInput = useMemo(
+    () => ({
+      unit,
+      t1: state.acmT1,
+      t3: state.acmT3,
+      pLow: state.acmPLow,
+      pHigh: state.acmPHigh,
+      gamma: state.acmGamma,
+      etaC: state.acmEtaC / 100,
+      etaT: state.acmEtaT / 100,
+      coolingLoad: state.acmLoad > 0 ? state.acmLoad : undefined,
+    }),
     [
       unit,
       state.acmT1,
@@ -316,6 +321,9 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
       state.acmLoad,
     ]
   );
+
+  const acmResult = useMemo(() => computeAcmCycle(acmInput), [acmInput]);
+  const acmTsCycle = useMemo(() => buildAcmTsCycle(acmInput, acmResult), [acmInput, acmResult]);
 
   const plrResult = useMemo(
     () =>
@@ -389,7 +397,6 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
   const cardBg = 'studio-card rounded-xl';
   const inpBase =
     'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
-  const inp = `w-24 ${inpBase}`;
 
   const numPatch =
     <K extends keyof SavedRefrigState>(key: K) =>
@@ -710,115 +717,136 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
         </section>
       </div>
 
-      {/* LOWER GRID: ACM, PLR & Ch. 1 ISA/Pressurization */}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* ROW 02: Real High-DPI Interactive Air T-s Chart + Live Aircraft ACM Panel (Identical Split Layout!) */}
+      <div className="mx-auto mb-4 grid max-w-7xl grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <TsChartCanvas
+            lang={lang}
+            unit={unit}
+            darkChrome={darkChrome}
+            cycle={acmTsCycle}
+            acm={acmResult}
+            inspectedState={inspectedTsState}
+            onSelectPoint={(st) => setInspectedTsState(st)}
+          />
+        </div>
 
-        {/* CARD 02: Aircraft Air Cycle Machine / Reversed Brayton Cycle (ACM) + Live T-s Diagram */}
-        <section className={`p-4 sm:p-5 lg:col-span-2 ${cardBg}`}>
-          <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
-            <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
-              02
-            </span>
-            <h3 className="text-sm font-bold">
-              {isTh
-                ? 'วัฏจักรอากาศบนเครื่องบิน (Air Cycle Machine / Reversed Brayton)'
-                : 'Aircraft Air Cycle Machine (Reversed Brayton)'}
-            </h3>
+        {/* CARD 02: Aircraft Air Cycle Machine / Reversed Brayton Cycle (ACM) Controls & Readouts */}
+        <section className={`flex flex-col justify-between p-4 xl:col-span-4 ${cardBg}`}>
+          <div>
+            <div className="mb-3 flex items-center gap-2 border-b border-[#ece7dc] pb-2 dark:border-[#252d29]">
+              <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
+                02
+              </span>
+              <h3 className="text-sm font-bold">
+                {isTh
+                  ? 'วัฏจักรอากาศเครื่องบิน (ACM / Reversed Brayton)'
+                  : 'Aircraft Air Cycle Machine (Reversed Brayton)'}
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">T₁ ({tempUnit})</span>
+                <input type="number" step={1} value={state.acmT1} onChange={numPatch('acmT1')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]">T₃ ({tempUnit})</span>
+                <input type="number" step={1} value={state.acmT3} onChange={numPatch('acmT3')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>P_l ({isSI ? 'kPa' : 'psia'})</span>
+                <input type="number" min={1} step={isSI ? 10 : 1} value={state.acmPLow} onChange={numPatch('acmPLow')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>P_h ({isSI ? 'kPa' : 'psia'})</span>
+                <input type="number" min={1} step={isSI ? 10 : 2} value={state.acmPHigh} onChange={numPatch('acmPHigh')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>η_c (%)</span>
+                <input type="number" min={10} max={100} step={1} value={state.acmEtaC} onChange={numPatch('acmEtaC')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>η_t (%)</span>
+                <input type="number" min={10} max={100} step={1} value={state.acmEtaT} onChange={numPatch('acmEtaT')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>γ = C_p/C_v</span>
+                <input type="number" step={0.01} value={state.acmGamma} onChange={numPatch('acmGamma')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>Q̇_L ({loadUnit})</span>
+                <input type="number" min={0} step={isSI ? 1 : 500} value={state.acmLoad} onChange={numPatch('acmLoad')} className={`w-20 ${inpBase}`} />
+              </div>
+            </div>
+
+            {/* Entropy Generation & Pressure Ratio Summary Strip */}
+            <div className="mt-2.5 flex items-center justify-between rounded-md border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-1 font-mono-num text-[10.5px] dark:border-[#27302c] dark:bg-[#131715]">
+              <span>
+                r_p = <b>{acmResult.pressureRatio.toFixed(2)}</b>
+              </span>
+              <span>
+                Δs_c = <b>{(acmTsCycle.s2.s - acmTsCycle.s1.s).toFixed(3)}</b>
+              </span>
+              <span>
+                Δs_t = <b>{(acmTsCycle.s4.s - acmTsCycle.s3.s).toFixed(3)}</b>
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="flex items-center justify-between gap-1">
-              <span>T₁ (Comp In, {tempUnit})</span>
-              <input type="number" step={1} value={state.acmT1} onChange={numPatch('acmT1')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>T₃ (Turb In, {tempUnit})</span>
-              <input type="number" step={1} value={state.acmT3} onChange={numPatch('acmT3')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>P_low (kPa / psia)</span>
-              <input type="number" min={1} step={10} value={state.acmPLow} onChange={numPatch('acmPLow')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>P_high (kPa / psia)</span>
-              <input type="number" min={1} step={10} value={state.acmPHigh} onChange={numPatch('acmPHigh')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>η_c ({isTh ? 'คอมเพรสเซอร์ %' : 'Comp η_c %'})</span>
-              <input type="number" min={10} max={100} step={1} value={state.acmEtaC} onChange={numPatch('acmEtaC')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>η_t ({isTh ? 'เทอร์ไบน์ %' : 'Turb η_t %'})</span>
-              <input type="number" min={10} max={100} step={1} value={state.acmEtaT} onChange={numPatch('acmEtaT')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>γ = C_p / C_v</span>
-              <input type="number" step={0.01} value={state.acmGamma} onChange={numPatch('acmGamma')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>Q̇_L ({loadUnit}, opt.)</span>
-              <input type="number" min={0} step={1} value={state.acmLoad} onChange={numPatch('acmLoad')} className={inp} />
-            </div>
-          </div>
-
-              <div className="studio-tray mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
-            <div className="flex justify-between">
-              <span className="opacity-70">r_p = P_h / P_l</span>
-              <b>{acmResult.pressureRatio.toFixed(3)}</b>
-            </div>
+          <div className="studio-tray mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-[11.5px]">
             <div className="flex justify-between">
               <span className="opacity-70">T₁ / T₃ ({absUnit})</span>
-              <b>{acmResult.t1Abs.toFixed(1)} / {acmResult.t3Abs.toFixed(1)}</b>
+              <b>{acmResult.t1Abs.toFixed(0)} / {acmResult.t3Abs.toFixed(0)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₂ₛ (Isentropic)</span>
-              <b>{acmResult.t2sAbs.toFixed(2)} {absUnit}</b>
+              <span className="opacity-70">T₁ − T₄</span>
+              <b>{acmResult.deltaTRefrig.toFixed(1)} {absUnit}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₄ₛ (Isentropic)</span>
-              <b>{acmResult.t4sAbs.toFixed(2)} {absUnit}</b>
+              <span className="opacity-70">T₂ₛ ({absUnit})</span>
+              <b>{acmResult.t2sAbs.toFixed(1)}</b>
+            </div>
+            <div className="flex justify-between">
+              <span className="opacity-70">T₄ₛ ({absUnit})</span>
+              <b>{acmResult.t4sAbs.toFixed(1)}</b>
             </div>
             <div className="flex justify-between">
               <span className="opacity-70">T₂,act</span>
-              <b>{acmResult.t2ActAbs.toFixed(1)} {absUnit} ({acmResult.t2Act.toFixed(1)}{tempUnit})</b>
+              <b className="text-[#c2591a] dark:text-[#e58344]">{acmResult.t2Act.toFixed(1)}{tempUnit}</b>
             </div>
             <div className="flex justify-between">
               <span className="opacity-70">T₄,act</span>
-              <b>{acmResult.t4ActAbs.toFixed(1)} {absUnit} ({acmResult.t4Act.toFixed(1)}{tempUnit})</b>
+              <b className="text-[#0f4c3a] dark:text-[#6ee7b7]">{acmResult.t4Act.toFixed(1)}{tempUnit}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₁ - T₄,act</span>
-              <b>{acmResult.deltaTRefrig.toFixed(2)} {absUnit}</b>
+              <span className="opacity-70">q_L ({hUnit})</span>
+              <b>{acmResult.qL.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">q_L / w_net</span>
-              <b>{acmResult.qL.toFixed(2)} / {acmResult.wNet.toFixed(2)}</b>
+              <span className="opacity-70">w_net ({hUnit})</span>
+              <b>{acmResult.wNet.toFixed(2)}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 text-sm dark:border-[#2a332e]">
               <span className="opacity-70">COP_ideal</span>
               <b>{acmResult.copIdeal.toFixed(3)}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 text-sm font-bold text-[#0f4c3a] dark:border-[#2a332e] dark:text-[#6ee7b7]">
-              <span>COP_actual</span>
+              <span>COP_act</span>
               <span>{acmResult.copActual.toFixed(3)}</span>
             </div>
-                {acmResult.massFlow !== null && (
-                  <div className="col-span-2 flex justify-between font-semibold">
-                    <span>ṁ = Q̇_L / q_L</span>
-                    <span>{acmResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</span>
-                  </div>
-                )}
+            {acmResult.massFlow !== null && (
+              <div className="col-span-2 flex justify-between font-semibold">
+                <span>ṁ = Q̇_L / q_L</span>
+                <span>{acmResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</span>
               </div>
-            </div>
-            <div className="flex items-center lg:col-span-5">
-              <div className="w-full">
-                <AcmTsDiagram unit={unit} darkChrome={darkChrome} acm={acmResult} />
-              </div>
-            </div>
+            )}
           </div>
         </section>
+      </div>
+
+      {/* LOWER GRID: PLR & Ch. 1 ISA/Pressurization */}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
 
         {/* CARD 03: Part-Load Performance (PLR) */}
         <section className={`p-4 sm:p-5 lg:col-span-2 ${cardBg}`}>
