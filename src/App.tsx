@@ -5,24 +5,30 @@ import { en } from './i18n/en';
 import { Language } from './i18n/types';
 import {
   PropKey,
+  PsychroState,
   STD_PRESSURE_KPA,
   UnitSystem,
   arePropsIndependent,
+  cToF,
   convertStateUnit,
+  fToC,
   getPropValue,
   solveFromAnyPair,
   solvePsychroState,
 } from './lib/psychrometrics';
 import {
+  AirflowBasis,
   ProcessMode,
   computeAdiabaticMixing,
   computeCoilSystem,
+  computeMixingByFlows,
   computeTwoPointProcess,
+  solveRoomLoadDesign,
 } from './lib/processes';
 import { ChartLayerToggles, ProcessOverlayData } from './lib/chartRenderer';
 import { PinnedPoint, decodeStateFromSearch, encodeStateToSearch } from './lib/urlState';
 import { exportChartAsPng } from './lib/exportPng';
-import { TopBar } from './components/TopBar';
+import { AppWorkspace, TopBar } from './components/TopBar';
 import { ChartCanvas } from './components/ChartCanvas';
 import { InputPanel } from './components/InputPanel';
 import { ProcessPanel } from './components/ProcessPanel';
@@ -30,6 +36,8 @@ import { GuideStepList } from './components/GuideStepList';
 import { FooterDisclaimer } from './components/FooterDisclaimer';
 import { StatesSummaryTable } from './components/StatesSummaryTable';
 import { ExamFormulaModal } from './components/ExamFormulaModal';
+import { CoolingLoadWorkspace } from './components/CoolingLoadWorkspace';
+import { RefrigerationWorkspace } from './components/RefrigerationWorkspace';
 
 type SidebarTab = 'state' | 'process' | 'guide';
 
@@ -43,6 +51,7 @@ export function App() {
 
   const [unit, setUnit] = useState<UnitSystem>(initialUnit);
   const [lang, setLang] = useState<Language>(initialUrl.lang ?? 'th');
+  const [workspace, setWorkspace] = useState<AppWorkspace>('psychro');
   const [darkChrome, setDarkChrome] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -84,10 +93,23 @@ export function App() {
   const [processMode, setProcessMode] = useState<ProcessMode>(
     initialUrl.processMode ?? 'two_point'
   );
+  const [airflowBasis, setAirflowBasis] = useState<AirflowBasis>('standard');
   const [airflow, setAirflow] = useState<number>(
     initialUrl.airflow ?? (initialUnit === 'SI' ? 1000 : 2000)
   );
   const [oaFraction, setOaFraction] = useState<number>(initialUrl.oaFraction ?? 0.2);
+  const [mixInputMode, setMixInputMode] = useState<'flows' | 'fraction'>('flows');
+  const [mixRaFlow, setMixRaFlow] = useState<number>(initialUnit === 'SI' ? 800 : 1600);
+  const [mixOaFlow, setMixOaFlow] = useState<number>(initialUnit === 'SI' ? 200 : 400);
+
+  // Room-Load Reverse Design inputs (02-03 Ch.2-3 & 04-05 Ch.4-5)
+  const [designRscl, setDesignRscl] = useState<number>(initialUnit === 'SI' ? 12000 : 40000);
+  const [designRlcl, setDesignRlcl] = useState<number>(initialUnit === 'SI' ? 3000 : 10000);
+  const [designSpecMode, setDesignSpecMode] = useState<'by_supply_db' | 'by_airflow'>('by_supply_db');
+  const [designSupplyDb, setDesignSupplyDb] = useState<number>(initialUnit === 'SI' ? 14 : 55);
+  const [designSupplyFlow, setDesignSupplyFlow] = useState<number>(initialUnit === 'SI' ? 1000 : 2000);
+  const [designOaFlow, setDesignOaFlow] = useState<number>(initialUnit === 'SI' ? 200 : 400);
+
   const [fromId, setFromId] = useState<string>(
     () => initialPinned.find((p) => p.label === 'S')?.id ?? initialPinned[1]?.id ?? ''
   );
@@ -95,7 +117,7 @@ export function App() {
     () => initialPinned.find((p) => p.label === 'R')?.id ?? initialPinned[0]?.id ?? ''
   );
   const [roomId, setRoomId] = useState<string>(
-    () => initialPinned.find((p) => p.label === 'R')?.id ?? initialPinned[0]?.id ?? ''
+    () => initialPinned.find((p) => p.label === 'R')?.id ?? initialPinned[0]?.id ?? '__P__'
   );
   const [supplyId, setSupplyId] = useState<string>(
     () => initialPinned.find((p) => p.label === 'S')?.id ?? initialPinned[1]?.id ?? ''
@@ -163,16 +185,30 @@ export function App() {
     const pFrom = resolvePoint(fromId, 1);
     const pTo = resolvePoint(toId, 0);
     if (!pFrom || !pTo || pFrom.id === pTo.id) return null;
-    return computeTwoPointProcess(pFrom.state, pTo.state, airflow, pressureKpa);
-  }, [syncedPinnedPoints, fromId, toId, airflow, pressureKpa, resolvePoint]);
+    return computeTwoPointProcess(pFrom.state, pTo.state, airflow, pressureKpa, airflowBasis);
+  }, [syncedPinnedPoints, fromId, toId, airflow, pressureKpa, airflowBasis, resolvePoint]);
 
   const mixingResult = useMemo(() => {
     if (syncedPinnedPoints.length < 2) return null;
     const pRoom = resolvePoint(roomId, 0);
     const pOa = resolvePoint(oaId, 1);
     if (!pRoom || !pOa || pRoom.id === pOa.id) return null;
-    return computeAdiabaticMixing(pRoom.state, pOa.state, oaFraction, airflow);
-  }, [syncedPinnedPoints, roomId, oaId, oaFraction, airflow, resolvePoint]);
+    if (mixInputMode === 'flows') {
+      return computeMixingByFlows(pRoom.state, pOa.state, mixRaFlow, mixOaFlow, airflowBasis);
+    }
+    return computeAdiabaticMixing(pRoom.state, pOa.state, oaFraction, airflow, airflowBasis);
+  }, [
+    syncedPinnedPoints,
+    roomId,
+    oaId,
+    mixInputMode,
+    mixRaFlow,
+    mixOaFlow,
+    oaFraction,
+    airflow,
+    airflowBasis,
+    resolvePoint,
+  ]);
 
   const coilMetrics = useMemo(() => {
     if (syncedPinnedPoints.length < 2) return null;
@@ -180,11 +216,133 @@ export function App() {
     const pSupply = resolvePoint(supplyId, 1);
     if (!pRoom || !pSupply || pRoom.id === pSupply.id) return null;
     const pOa = oaId ? syncedPinnedPoints.find((p) => p.id === oaId) ?? null : null;
-    return computeCoilSystem(pRoom.state, pSupply.state, airflow, pOa?.state ?? null, oaFraction);
-  }, [syncedPinnedPoints, roomId, supplyId, oaId, airflow, oaFraction, resolvePoint]);
+    return computeCoilSystem(
+      pRoom.state,
+      pSupply.state,
+      airflow,
+      pOa?.state ?? null,
+      oaFraction,
+      airflowBasis
+    );
+  }, [
+    syncedPinnedPoints,
+    roomId,
+    supplyId,
+    oaId,
+    airflow,
+    oaFraction,
+    airflowBasis,
+    resolvePoint,
+  ]);
+
+  const designResult = useMemo(() => {
+    const pRoom =
+      roomId && roomId !== '__P__'
+        ? syncedPinnedPoints.find((p) => p.id === roomId) ?? null
+        : null;
+    const roomState = pRoom ? pRoom.state : activeState;
+    const pOa = oaId ? syncedPinnedPoints.find((p) => p.id === oaId) ?? null : null;
+    return solveRoomLoadDesign({
+      room: roomState,
+      rscl: designRscl,
+      rlcl: designRlcl,
+      specMode: designSpecMode,
+      supplyDb: designSupplyDb,
+      supplyAirflow: designSupplyFlow,
+      outdoor: pOa?.state ?? null,
+      oaFlow: designOaFlow,
+      basis: airflowBasis,
+    });
+  }, [
+    roomId,
+    oaId,
+    syncedPinnedPoints,
+    activeState,
+    designRscl,
+    designRlcl,
+    designSpecMode,
+    designSupplyDb,
+    designSupplyFlow,
+    designOaFlow,
+    airflowBasis,
+  ]);
 
   // Build process canvas overlay segments + protractor vector
   const processOverlay: ProcessOverlayData | null = useMemo(() => {
+    // Reverse Design works even with 0 pinned points (uses Point P as Room R)
+    if (processMode === 'design' && designResult) {
+      const segments: ProcessOverlayData['segments'] = [];
+      const derivedMarkers: ProcessOverlayData['derivedMarkers'] = [];
+
+      // Room line S -> R
+      segments.push({
+        from: designResult.supply,
+        to: designResult.room,
+        color: '#EA580C',
+        showArrow: true,
+        label: `RSHR ${designResult.rshr.toFixed(2)}`,
+      });
+      derivedMarkers.push({
+        label: 'S',
+        color: '#EA580C',
+        state: designResult.supply,
+      });
+
+      // Mixing line R -- M -- OA
+      if (designResult.mixed && designResult.outdoor) {
+        segments.push({
+          from: designResult.room,
+          to: designResult.outdoor,
+          color: '#7C3AED',
+          dashed: true,
+          label: `${Math.round(designResult.oaFraction * 100)}% OA`,
+        });
+        derivedMarkers.push({
+          label: 'M',
+          color: '#7C3AED',
+          state: designResult.mixed,
+        });
+      }
+
+      // Coil line M -> S (or R -> S)
+      segments.push({
+        from: designResult.coilProcess.from,
+        to: designResult.coilProcess.to,
+        color: '#2563EB',
+        showArrow: true,
+        label:
+          designResult.coilProcess.shr !== null
+            ? `CSHR ${designResult.coilProcess.shr.toFixed(2)}`
+            : undefined,
+      });
+
+      // Coil extension to EST / ADP
+      if (designResult.coilProcess.adp) {
+        segments.push({
+          from: designResult.supply,
+          to: designResult.coilProcess.adp,
+          color: '#0284C7',
+          dashed: true,
+        });
+        derivedMarkers.push({
+          label: 'EST',
+          color: '#0284C7',
+          state: designResult.coilProcess.adp,
+        });
+      }
+
+      return {
+        segments,
+        derivedMarkers,
+        protractorVector: {
+          from: designResult.supply,
+          to: designResult.room,
+          shr: designResult.rshr,
+          dhDw: designResult.roomProcess.dhDw,
+        },
+      };
+    }
+
     if (syncedPinnedPoints.length < 2) return null;
 
     if (processMode === 'two_point' && twoPointMetrics) {
@@ -240,7 +398,7 @@ export function App() {
             to: pOa.state,
             color: '#7C3AED',
             dashed: true,
-            label: `${Math.round(oaFraction * 100)}% OA`,
+            label: `${Math.round(mixingResult.oaFraction * 100)}% OA`,
           },
         ],
         derivedMarkers: [{ label: 'M', color: '#7C3AED', state: mixingResult.mixed }],
@@ -326,9 +484,9 @@ export function App() {
     twoPointMetrics,
     mixingResult,
     coilMetrics,
+    designResult,
     roomId,
     oaId,
-    oaFraction,
     resolvePoint,
   ]);
 
@@ -384,7 +542,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [guideStep]);
 
-  // Seamlessly switch between IP and SI, converting active state, pinned points, and airflow!
+  // Seamlessly switch between IP and SI, converting active state, pinned points, flows, and loads!
   const handleUnitChange = (nextUnit: UnitSystem) => {
     if (nextUnit === unit) return;
     const convertedActive = convertStateUnit(activeState, nextUnit);
@@ -395,8 +553,23 @@ export function App() {
       prev.map((pt) => ({ ...pt, state: convertStateUnit(pt.state, nextUnit) }))
     );
     // Convert airflow CFM ↔ L/s (1 CFM = 0.471947 L/s)
-    setAirflow((prev) =>
-      nextUnit === 'SI' ? Math.round(prev * 0.471947) : Math.round(prev / 0.471947)
+    const convFlow = (prev: number) =>
+      nextUnit === 'SI' ? Math.round(prev * 0.471947) : Math.round(prev / 0.471947);
+    setAirflow(convFlow);
+    setMixRaFlow(convFlow);
+    setMixOaFlow(convFlow);
+    setDesignSupplyFlow(convFlow);
+    setDesignOaFlow(convFlow);
+
+    // Convert loads Btu/h ↔ W (1 W = 3.412142 Btu/h)
+    const convLoad = (prev: number) =>
+      nextUnit === 'SI' ? Math.round(prev / 3.412142) : Math.round(prev * 3.412142);
+    setDesignRscl(convLoad);
+    setDesignRlcl(convLoad);
+
+    // Convert design supply DB °F ↔ °C
+    setDesignSupplyDb((prev) =>
+      Number((nextUnit === 'SI' ? fToC(prev) : cToF(prev)).toFixed(1))
     );
   };
 
@@ -456,6 +629,37 @@ export function App() {
     } else if (pinnedPoints.length === 1) {
       setFromId(id);
       setSupplyId(id);
+    }
+  };
+
+  const handlePinCustomState = (label: string, color: string, customState: PsychroState) => {
+    const id = `${label}-${Date.now().toString(36)}`;
+    const nextPt: PinnedPoint = { id, label, color, state: customState };
+    setPinnedPoints((prev) => [...prev, nextPt]);
+  };
+
+  const handleSendToPsychroDesign = (payload: {
+    rscl: number;
+    rlcl: number;
+    ventFlow: number;
+    supplyDeltaT: number;
+  }) => {
+    const pRoom =
+      roomId && roomId !== '__P__'
+        ? syncedPinnedPoints.find((p) => p.id === roomId) ?? null
+        : null;
+    const refDb = pRoom ? pRoom.state.db : activeState.db;
+    setDesignRscl(Math.max(0, Math.round(payload.rscl)));
+    setDesignRlcl(Math.max(0, Math.round(payload.rlcl)));
+    setDesignOaFlow(Math.max(0, Math.round(payload.ventFlow)));
+    setDesignSpecMode('by_supply_db');
+    setDesignSupplyDb(Number((refDb - payload.supplyDeltaT).toFixed(1)));
+    setProcessMode('design');
+    setActiveTab('process');
+    setWorkspace('psychro');
+    setPanelOpen(true);
+    if (window.innerWidth < 1024) {
+      setMobileSheetOpen(true);
     }
   };
 
@@ -537,11 +741,13 @@ export function App() {
   };
 
   const activeProcessForFormulas =
-    processMode === 'coil'
-      ? coilMetrics?.coilProcess ?? coilMetrics?.roomProcess ?? null
-      : processMode === 'mixing'
-        ? mixingResult?.oaLoad ?? null
-        : twoPointMetrics;
+    processMode === 'design'
+      ? designResult?.coilProcess ?? designResult?.roomProcess ?? null
+      : processMode === 'coil'
+        ? coilMetrics?.coilProcess ?? coilMetrics?.roomProcess ?? null
+        : processMode === 'mixing'
+          ? mixingResult?.oaLoad ?? null
+          : twoPointMetrics;
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -608,10 +814,13 @@ export function App() {
         {activeTab === 'process' && (
           <ProcessPanel
             t={t}
+            lang={lang}
             unit={unit}
             darkChrome={darkChrome}
+            activeState={activeState}
             pinnedPoints={syncedPinnedPoints}
             processMode={processMode}
+            airflowBasis={airflowBasis}
             fromId={fromId}
             toId={toId}
             roomId={roomId}
@@ -619,9 +828,19 @@ export function App() {
             oaId={oaId}
             airflow={airflow}
             oaFraction={oaFraction}
+            mixInputMode={mixInputMode}
+            mixRaFlow={mixRaFlow}
+            mixOaFlow={mixOaFlow}
+            designRscl={designRscl}
+            designRlcl={designRlcl}
+            designSpecMode={designSpecMode}
+            designSupplyDb={designSupplyDb}
+            designSupplyFlow={designSupplyFlow}
+            designOaFlow={designOaFlow}
             twoPointMetrics={twoPointMetrics}
             mixingResult={mixingResult}
             coilMetrics={coilMetrics}
+            designResult={designResult}
             onFocusPoint={(pt) => {
               setVal1(getPropValue(pt.state, activeKeys[0]));
               setVal2(getPropValue(pt.state, activeKeys[1]));
@@ -631,7 +850,9 @@ export function App() {
             }
             onClearAll={() => setPinnedPoints([])}
             onQuickPinCurrent={() => handlePinPoint('', '#EA580C')}
+            onPinCustomState={handlePinCustomState}
             onProcessModeChange={setProcessMode}
+            onAirflowBasisChange={setAirflowBasis}
             onFromIdChange={setFromId}
             onToIdChange={setToId}
             onRoomIdChange={setRoomId}
@@ -639,6 +860,15 @@ export function App() {
             onOaIdChange={setOaId}
             onAirflowChange={setAirflow}
             onOaFractionChange={setOaFraction}
+            onMixInputModeChange={setMixInputMode}
+            onMixRaFlowChange={setMixRaFlow}
+            onMixOaFlowChange={setMixOaFlow}
+            onDesignRsclChange={setDesignRscl}
+            onDesignRlclChange={setDesignRlcl}
+            onDesignSpecModeChange={setDesignSpecMode}
+            onDesignSupplyDbChange={setDesignSupplyDb}
+            onDesignSupplyFlowChange={setDesignSupplyFlow}
+            onDesignOaFlowChange={setDesignOaFlow}
           />
         )}
 
@@ -681,12 +911,14 @@ export function App() {
         t={t}
         unit={unit}
         lang={lang}
+        workspace={workspace}
         darkChrome={darkChrome}
         guideOpen={guideStep !== null}
         tableOpen={tableOpen}
         panelOpen={panelOpen}
         isFullscreen={isFullscreen}
         copiedLink={copiedLink}
+        onWorkspaceChange={setWorkspace}
         onUnitChange={handleUnitChange}
         onLangChange={setLang}
         onToggleGuide={handleToggleGuide}
@@ -700,8 +932,9 @@ export function App() {
         onToggleDarkChrome={() => setDarkChrome((d) => !d)}
       />
 
-      {/* Main Split Workspace */}
-      <main className="relative flex min-h-0 flex-1 overflow-hidden">
+      {/* Main Workspace Router */}
+      {workspace === 'psychro' && (
+        <main className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Interactive Chart Area */}
         <div className="relative flex min-w-0 flex-1 flex-col">
           <ChartCanvas
@@ -828,7 +1061,25 @@ export function App() {
             </div>
           </div>
         )}
-      </main>
+        </main>
+      )}
+
+      {workspace === 'cooling' && (
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <CoolingLoadWorkspace
+            lang={lang}
+            unit={unit}
+            darkChrome={darkChrome}
+            onSendToPsychroDesign={handleSendToPsychroDesign}
+          />
+        </main>
+      )}
+
+      {workspace === 'refrig' && (
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <RefrigerationWorkspace lang={lang} unit={unit} darkChrome={darkChrome} />
+        </main>
+      )}
 
       {/* Exam Live Formula Sheet Modal */}
       {formulasOpen && (

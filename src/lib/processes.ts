@@ -15,10 +15,13 @@ import {
   solveFromHW,
 } from './psychrometrics';
 
-export type ProcessMode = 'two_point' | 'mixing' | 'coil';
+export type ProcessMode = 'two_point' | 'mixing' | 'coil' | 'design';
+
+export type AirflowBasis = 'standard' | 'exact';
 
 export interface TwoPointProcessMetrics {
   unit: UnitSystem;
+  basis: AirflowBasis;
   from: PsychroState;
   to: PsychroState;
   /** Change in dry-bulb temperature (to - from) */
@@ -37,20 +40,60 @@ export interface TwoPointProcessMetrics {
   airflow: number;
   /** Dry-air mass flow rate (lb_da/hr in IP, kg_da/s in SI) */
   massFlow: number;
+  /** Moisture condensed (-) or added (+) rate (lb/hr in IP, kg/hr in SI) */
+  moistureRate: number;
+  /** Volumetric airflow at inlet (from) and outlet (to) for constant mass flow (CFM or L/s) */
+  flowIn: number;
+  flowOut: number;
   /** Sensible heat transfer (Btu/h in IP, kW in SI) — signed (to - from) */
   qs: number;
   /** Latent heat transfer (Btu/h in IP, kW in SI) — signed (to - from) */
   ql: number;
   /** Total heat transfer (Btu/h in IP, kW in SI) — signed (to - from) */
   qt: number;
-  /** Cooling tons (IP only; |Qt| / 12000; in SI also provided as |Qt| / 3.51685) */
+  /** Cooling tons (IP: |Qt| / 12000; SI: |Qt| / 3.51685) */
   tons: number;
-  /** Apparatus Dew Point (if line intersects 100% RH curve on cooling side) */
+  /** Apparatus Dew Point / Effective Surface Temp (EST / ADP) if line intersects 100% RH curve */
   adp: PsychroState | null;
   /** Coil Bypass Factor (0..1) if ADP exists and cooling occurs */
   bypassFactor: number | null;
   /** Coil Contact Factor (1 - BF) */
   contactFactor: number | null;
+}
+
+export interface RoomLoadDesignInput {
+  room: PsychroState;
+  /** Room sensible cooling load (Btu/hr in IP, W in SI) */
+  rscl: number;
+  /** Room latent cooling load (Btu/hr in IP, W in SI) */
+  rlcl: number;
+  /** Specify either target supply DB temperature OR known supply airflow */
+  specMode: 'by_supply_db' | 'by_airflow';
+  supplyDb?: number;
+  supplyAirflow?: number; // CFM in IP, L/s in SI
+  /** Optional Outdoor Air state & direct OA volumetric flow (CFM or L/s) */
+  outdoor?: PsychroState | null;
+  oaFlow?: number;
+  basis?: AirflowBasis;
+}
+
+export interface RoomLoadDesignResult {
+  room: PsychroState;
+  supply: PsychroState;
+  mixed: PsychroState | null;
+  outdoor: PsychroState | null;
+  rscl: number; // Btu/hr in IP, W in SI
+  rlcl: number;
+  rtcl: number;
+  rshr: number;
+  supplyAirflow: number; // CFM or L/s
+  oaFlow: number;
+  raFlow: number;
+  oaFraction: number;
+  roomProcess: TwoPointProcessMetrics;
+  oaProcess: TwoPointProcessMetrics | null;
+  coilProcess: TwoPointProcessMetrics;
+  warning: string | null;
 }
 
 export interface MixingResult {
@@ -151,12 +194,15 @@ export function findAdpIntersection(
 /**
  * Compute thermodynamic & HVAC load metrics for a process from state `from` to state `to`.
  * Airflow is CFM (IP) or L/s (SI).
+ * Supports both 'exact' (actual moist-air density from v) and 'standard' (course standard-air constants:
+ * IP: 1.10 / 4840 / 4.5; SI: 1.23 / 3010 / 1.204).
  */
 export function computeTwoPointProcess(
   from: PsychroState,
   to: PsychroState,
   airflow: number,
-  pressureKpa = from.pressureKpa
+  pressureKpa = from.pressureKpa,
+  basis: AirflowBasis = 'exact'
 ): TwoPointProcessMetrics {
   const unit = from.unit;
   const c = ENTHALPY_CONST[unit];
@@ -165,47 +211,69 @@ export function computeTwoPointProcess(
   const deltaWDisplay = to.wDisplay - from.wDisplay;
   const deltaH = to.h - from.h;
 
-  // Reference humidity ratio (lower of the two or average) for moist-air sensible heat split:
-  // Standard ASHRAE process split: Qs = m_da * (c_pa + c_pv * W_min) * ΔT, Qt = m_da * Δh, Ql = Qt - Qs
+  // Reference humidity ratio (lower of the two) for exact moist-air sensible split
   const wMin = Math.min(from.w, to.w);
   const cpm = c.cpa + c.cpv * wMin;
   const deltaHSensible = cpm * deltaDb;
 
   const dhDw = Math.abs(deltaW) > 1e-7 ? deltaH / deltaW : null;
-  const shr = Math.abs(deltaH) > 1e-6 ? deltaHSensible / deltaH : null;
 
-  // Use average specific volume (or leaving/standard) for mass flow rate
   const vRef = 0.5 * (from.v + to.v);
   const safeAirflow = Math.max(0, airflow);
 
   let massFlow: number;
+  let moistureRate: number;
+  let flowIn: number;
+  let flowOut: number;
   let qt: number;
   let qs: number;
   let ql: number;
   let tons: number;
+  let shr: number | null;
 
   if (unit === 'IP') {
-    // CFM -> lb_da/hr: (CFM * 60) / v (ft³/lb_da)
-    massFlow = vRef > 0 ? (safeAirflow * 60) / vRef : 0;
-    qt = massFlow * deltaH; // Btu/hr
-    qs = massFlow * deltaHSensible; // Btu/hr
-    ql = qt - qs; // Btu/hr
+    if (basis === 'standard') {
+      // Course standard air (ρ = 0.075 lb/ft³ -> 60 * 0.075 = 4.5)
+      massFlow = 4.5 * safeAirflow; // lb_da/hr
+      qs = 1.1 * safeAirflow * deltaDb; // Btu/hr
+      ql = 4840 * safeAirflow * deltaW; // Btu/hr (= 0.68 * CFM * Δgr/lb)
+      qt = 4.5 * safeAirflow * deltaH; // Btu/hr
+    } else {
+      massFlow = vRef > 0 ? (safeAirflow * 60) / vRef : 0; // lb_da/hr
+      qt = massFlow * deltaH;
+      qs = massFlow * deltaHSensible;
+      ql = qt - qs;
+    }
+    moistureRate = massFlow * deltaW; // lb_w/hr
+    flowIn = (massFlow * from.v) / 60; // CFM
+    flowOut = (massFlow * to.v) / 60; // CFM
     tons = Math.abs(qt) / 12000;
+    shr = Math.abs(qt) > 1e-5 ? qs / qt : Math.abs(deltaH) > 1e-6 ? deltaHSensible / deltaH : null;
   } else {
-    // L/s -> m³/s -> kg_da/s: (L/s / 1000) / v (m³/kg_da)
-    massFlow = vRef > 0 ? safeAirflow / 1000 / vRef : 0;
-    qt = massFlow * deltaH; // kW (kg/s * kJ/kg)
-    qs = massFlow * deltaHSensible; // kW
-    ql = qt - qs; // kW
+    if (basis === 'standard') {
+      // Course standard air (ρ = 1.204 kg/m³ -> 1.204 g/s per L/s = 0.001204 kg/s per L/s)
+      massFlow = (1.204 * safeAirflow) / 1000; // kg_da/s
+      qs = (1.23 * safeAirflow * deltaDb) / 1000; // kW
+      ql = (3010 * safeAirflow * deltaW) / 1000; // kW
+      qt = (1.204 * safeAirflow * deltaH) / 1000; // kW
+    } else {
+      massFlow = vRef > 0 ? safeAirflow / 1000 / vRef : 0; // kg_da/s
+      qt = massFlow * deltaH; // kW
+      qs = massFlow * deltaHSensible; // kW
+      ql = qt - qs; // kW
+    }
+    moistureRate = massFlow * deltaW * 3600; // kg_w/hr
+    flowIn = massFlow * from.v * 1000; // L/s
+    flowOut = massFlow * to.v * 1000; // L/s
     tons = Math.abs(qt) / 3.51685;
+    shr = Math.abs(qt) > 1e-6 ? qs / qt : Math.abs(deltaH) > 1e-6 ? deltaHSensible / deltaH : null;
   }
 
-  // ADP / Bypass Factor (meaningful when cooling occurs: to.db < from.db)
-  let adp: PsychroState | null = null;
+  // EST / ADP & Bypass / Contact Factor (meaningful when cooling occurs: to.db < from.db)
+  const adp = findAdpIntersection(from, to, pressureKpa);
   let bypassFactor: number | null = null;
   let contactFactor: number | null = null;
 
-  adp = findAdpIntersection(from, to, pressureKpa);
   if (adp && from.db > to.db && from.db > adp.db + 0.05) {
     const bf = (to.db - adp.db) / (from.db - adp.db);
     if (bf >= -0.001 && bf <= 1.001) {
@@ -216,6 +284,7 @@ export function computeTwoPointProcess(
 
   return {
     unit,
+    basis,
     from,
     to,
     deltaDb,
@@ -226,6 +295,9 @@ export function computeTwoPointProcess(
     shr,
     airflow: safeAirflow,
     massFlow,
+    moistureRate,
+    flowIn,
+    flowOut,
     qs,
     ql,
     qt,
@@ -237,26 +309,45 @@ export function computeTwoPointProcess(
 }
 
 /**
- * Compute adiabatic mixing of Return Air (R) and Outdoor Air (OA) given OA mass/volume fraction (0..1).
+ * Compute adiabatic mixing of Return Air (R) and Outdoor Air (OA) given OA fraction (0..1).
  * Uses exact conservation of enthalpy and humidity ratio.
  */
 export function computeAdiabaticMixing(
   room: PsychroState,
   outdoor: PsychroState,
   oaFraction: number,
-  totalAirflow: number
+  totalAirflow: number,
+  basis: AirflowBasis = 'exact'
 ): MixingResult {
   const f = Math.max(0, Math.min(1, oaFraction));
   const hMix = f * outdoor.h + (1 - f) * room.h;
   const wMix = f * outdoor.w + (1 - f) * room.w;
   const mixed = solveFromHW(hMix, wMix, room.unit, room.pressureKpa).state;
   const oaAirflow = totalAirflow * f;
-  const oaLoad = computeTwoPointProcess(room, outdoor, oaAirflow, room.pressureKpa);
+  const oaLoad = computeTwoPointProcess(room, outdoor, oaAirflow, room.pressureKpa, basis);
   return {
     mixed,
     oaFraction: f,
     oaLoad,
   };
+}
+
+/**
+ * Compute adiabatic mixing directly from Return Air flow (qRA) and Outdoor Air flow (qOA)
+ * (Matches Slides 23, 40, 51: T_mix = (T_RA*q_RA + T_OA*q_OA)/(q_RA + q_OA)).
+ */
+export function computeMixingByFlows(
+  room: PsychroState,
+  outdoor: PsychroState,
+  raFlow: number,
+  oaFlow: number,
+  basis: AirflowBasis = 'exact'
+): MixingResult {
+  const safeRa = Math.max(0, raFlow);
+  const safeOa = Math.max(0, oaFlow);
+  const total = safeRa + safeOa;
+  const f = total > 0 ? safeOa / total : 0;
+  return computeAdiabaticMixing(room, outdoor, f, total, basis);
 }
 
 /**
@@ -268,13 +359,14 @@ export function computeCoilSystem(
   supply: PsychroState,
   totalAirflow: number,
   outdoor?: PsychroState | null,
-  oaFraction = 0.2
+  oaFraction = 0.2,
+  basis: AirflowBasis = 'exact'
 ): CoilSystemMetrics {
-  const roomProcess = computeTwoPointProcess(supply, room, totalAirflow, room.pressureKpa);
+  const roomProcess = computeTwoPointProcess(supply, room, totalAirflow, room.pressureKpa, basis);
 
   if (outdoor && oaFraction > 0) {
-    const mix = computeAdiabaticMixing(room, outdoor, oaFraction, totalAirflow);
-    const coilProcess = computeTwoPointProcess(mix.mixed, supply, totalAirflow, room.pressureKpa);
+    const mix = computeAdiabaticMixing(room, outdoor, oaFraction, totalAirflow, basis);
+    const coilProcess = computeTwoPointProcess(mix.mixed, supply, totalAirflow, room.pressureKpa, basis);
     return {
       roomProcess,
       oaProcess: mix.oaLoad,
@@ -283,12 +375,118 @@ export function computeCoilSystem(
     };
   }
 
-  const coilProcess = computeTwoPointProcess(room, supply, totalAirflow, room.pressureKpa);
+  const coilProcess = computeTwoPointProcess(room, supply, totalAirflow, room.pressureKpa, basis);
   return {
     roomProcess,
     oaProcess: null,
     mixedState: null,
     coilProcess,
+  };
+}
+
+/**
+ * Reverse / Complete Psychrometric Design Solver (02-03 Slides 28–30, 36–38, 52, 56–60, Review Q1/Q2/Q4):
+ * Given Room State (R) and Room Loads (RSCL, RLCL), plus either Supply DB OR Supply Airflow,
+ * and optional Outdoor Air (OA) + Ventilation Flow:
+ * Solves Supply State (S), Supply Airflow, Mixed Air (M), OA Load, Cooling Coil Load, EST/ADP, CF & BF!
+ */
+export function solveRoomLoadDesign(input: RoomLoadDesignInput): RoomLoadDesignResult {
+  const { room, rscl, rlcl, specMode, outdoor = null } = input;
+  const unit = room.unit;
+  const basis: AirflowBasis = input.basis ?? 'standard';
+  const isSI = unit === 'SI';
+  const c = ENTHALPY_CONST[unit];
+  const rtcl = rscl + rlcl;
+  const rshr = rtcl > 0 ? rscl / rtcl : 1;
+
+  // Sensible & latent factors per unit airflow (CFM for IP -> Btu/hr; L/s for SI -> W)
+  const kSens =
+    basis === 'standard'
+      ? isSI
+        ? 1.23
+        : 1.1
+      : isSI
+        ? ((c.cpa + c.cpv * room.w) * 1.0) / room.v // W / (L/s·K) since 1 L/s = 0.001 m³/s * 1000 J/kJ
+        : (60 * (c.cpa + c.cpv * room.w)) / room.v; // Btu/hr / (CFM·°F)
+
+  const kLat =
+    basis === 'standard'
+      ? isSI
+        ? 3010
+        : 4840
+      : isSI
+        ? 2501 / room.v
+        : (60 * 1076) / room.v;
+
+  let supplyAirflow: number;
+  let supplyDb: number;
+  let supplyW: number;
+  let warning: string | null = null;
+
+  if (specMode === 'by_supply_db') {
+    supplyDb = input.supplyDb ?? (isSI ? room.db - 10 : room.db - 20);
+    const deltaT = room.db - supplyDb;
+    if (deltaT <= 0.1) {
+      warning = 'Supply DB must be lower than Room DB for cooling.';
+      supplyAirflow = 0;
+      supplyW = room.w;
+    } else {
+      supplyAirflow = rscl > 0 ? rscl / (kSens * deltaT) : 0;
+      supplyW = supplyAirflow > 0 ? room.w - rlcl / (kLat * supplyAirflow) : room.w;
+    }
+  } else {
+    supplyAirflow = Math.max(1, input.supplyAirflow ?? (isSI ? 1000 : 2000));
+    const deltaT = rscl / (kSens * supplyAirflow);
+    supplyDb = room.db - deltaT;
+    supplyW = room.w - rlcl / (kLat * supplyAirflow);
+  }
+
+  const supplyDbC = isSI ? supplyDb : fToC(supplyDb);
+  const wsSupply = satHumidityRatio(supplyDbC, room.pressureKpa);
+  if (supplyW > wsSupply) {
+    warning =
+      'Required supply state falls above 100% RH saturation (RSHR too steep for this ΔT — consider lower Supply DB or Reheat).';
+  }
+  const supply = buildStateFromDbWC(supplyDbC, Math.max(0, Math.min(supplyW, wsSupply)), unit, room.pressureKpa);
+
+  // Mixing with Outdoor Air (if provided and oaFlow > 0)
+  const rawOaFlow = outdoor ? Math.max(0, input.oaFlow ?? 0) : 0;
+  const oaFlow = supplyAirflow > 0 ? Math.min(rawOaFlow, supplyAirflow) : rawOaFlow;
+  const raFlow = Math.max(0, supplyAirflow - oaFlow);
+  const oaFraction = supplyAirflow > 0 ? oaFlow / supplyAirflow : 0;
+
+  let mixed: PsychroState | null = null;
+  let oaProcess: TwoPointProcessMetrics | null = null;
+  let coilProcess: TwoPointProcessMetrics;
+
+  if (outdoor && oaFlow > 0 && supplyAirflow > 0) {
+    const mix = computeAdiabaticMixing(room, outdoor, oaFraction, supplyAirflow, basis);
+    mixed = mix.mixed;
+    oaProcess = mix.oaLoad;
+    coilProcess = computeTwoPointProcess(mixed, supply, supplyAirflow, room.pressureKpa, basis);
+  } else {
+    coilProcess = computeTwoPointProcess(room, supply, supplyAirflow, room.pressureKpa, basis);
+  }
+
+  const roomProcess = computeTwoPointProcess(supply, room, supplyAirflow, room.pressureKpa, basis);
+
+  return {
+    room,
+    supply,
+    mixed,
+    outdoor,
+    rscl,
+    rlcl,
+    rtcl,
+    rshr,
+    supplyAirflow,
+    oaFlow,
+    raFlow,
+    oaFraction,
+    roomProcess,
+    oaProcess,
+    coilProcess,
+    warning,
   };
 }
 

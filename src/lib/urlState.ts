@@ -27,7 +27,7 @@ export interface ShareableAppState {
 }
 
 const VALID_KEYS: PropKey[] = ['DB', 'WB', 'RH', 'W', 'DP', 'h', 'v'];
-const VALID_MODES: ProcessMode[] = ['two_point', 'mixing', 'coil'];
+const VALID_MODES: ProcessMode[] = ['two_point', 'mixing', 'coil', 'design'];
 
 export function encodeStateToSearch(state: ShareableAppState): string {
   const params = new URLSearchParams();

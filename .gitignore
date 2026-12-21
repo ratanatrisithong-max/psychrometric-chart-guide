@@ -19,3 +19,6 @@ npm-debug.log*
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+
+# Local course study materials (do not publish)
+ไฟล์เรียน/
