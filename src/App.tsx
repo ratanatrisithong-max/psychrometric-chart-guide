@@ -28,7 +28,7 @@ import {
 import { ChartLayerToggles, ProcessOverlayData } from './lib/chartRenderer';
 import { PinnedPoint, decodeStateFromSearch, encodeStateToSearch } from './lib/urlState';
 import { exportChartAsPng } from './lib/exportPng';
-import { AppWorkspace, TopBar } from './components/TopBar';
+import { AppWorkspace, FontPreset, TopBar } from './components/TopBar';
 import { ChartCanvas } from './components/ChartCanvas';
 import { InputPanel } from './components/InputPanel';
 import { ProcessPanel } from './components/ProcessPanel';
@@ -56,6 +56,17 @@ export function App() {
   const [unit, setUnit] = useState<UnitSystem>(initialUnit);
   const [lang, setLang] = useState<Language>(initialUrl.lang ?? 'th');
   const [workspace, setWorkspace] = useState<AppWorkspace>('psychro');
+  const [fontPreset, setFontPreset] = useState<FontPreset>(() => {
+    try {
+      const saved = window.localStorage.getItem('psychro_font_preset');
+      if (saved === 'ibm' || saved === 'anuphan' || saved === 'sarabun' || saved === 'prompt' || saved === 'kanit') {
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return 'anuphan';
+  });
   const [tableTransfer, setTableTransfer] = useState<TableTransferPayload | null>(null);
   const [darkChrome, setDarkChrome] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -148,10 +159,19 @@ export function App() {
 
   const t = lang === 'th' ? th : en;
 
-  // Sync HTML lang attribute
+  // Sync HTML lang attribute & active font preset (persisted in localStorage)
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-font', fontPreset);
+    try {
+      window.localStorage.setItem('psychro_font_preset', fontPreset);
+    } catch {
+      // ignore storage errors
+    }
+  }, [fontPreset]);
 
   // Solve active thermodynamic state from ANY 2 independent properties
   const solveResult = useMemo(
@@ -924,6 +944,7 @@ export function App() {
         unit={unit}
         lang={lang}
         workspace={workspace}
+        fontPreset={fontPreset}
         darkChrome={darkChrome}
         guideOpen={guideStep !== null}
         tableOpen={tableOpen}
@@ -931,6 +952,7 @@ export function App() {
         isFullscreen={isFullscreen}
         copiedLink={copiedLink}
         onWorkspaceChange={setWorkspace}
+        onFontPresetChange={setFontPreset}
         onUnitChange={handleUnitChange}
         onLangChange={setLang}
         onToggleGuide={handleToggleGuide}

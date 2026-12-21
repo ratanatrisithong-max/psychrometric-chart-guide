@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
   BookOpen,
@@ -13,17 +13,76 @@ import {
   Share2,
   Sun,
   Table2,
+  Type,
 } from 'lucide-react';
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language, Translations } from '../i18n/types';
 
 export type AppWorkspace = 'psychro' | 'cooling' | 'refrig' | 'tables';
+export type FontPreset = 'ibm' | 'anuphan' | 'sarabun' | 'prompt' | 'kanit';
+
+export const FONT_PRESETS: Array<{
+  id: FontPreset;
+  nameTh: string;
+  nameEn: string;
+  descTh: string;
+  descEn: string;
+  sansFamily: string;
+  monoFamily: string;
+}> = [
+  {
+    id: 'anuphan',
+    nameTh: 'Anuphan (อนุพันธ์)',
+    nameEn: 'Anuphan + IBM Plex Mono',
+    descTh: 'เรียบหรู มินิมอล สวยแพง อ่านง่าย',
+    descEn: 'Clean modern editorial (Cadson Demak)',
+    sansFamily: "'Anuphan', sans-serif",
+    monoFamily: "'IBM Plex Mono', monospace",
+  },
+  {
+    id: 'sarabun',
+    nameTh: 'Sarabun (สารบรรณ)',
+    nameEn: 'Sarabun + JetBrains Mono',
+    descTh: 'ฟอนต์มีหัวแบบไทย/ตำราเรียน สบายตา',
+    descEn: 'Classic Thai looped textbook serif-feel',
+    sansFamily: "'Sarabun', sans-serif",
+    monoFamily: "'JetBrains Mono', monospace",
+  },
+  {
+    id: 'ibm',
+    nameTh: 'IBM Plex Sans Thai',
+    nameEn: 'IBM Plex Sans Thai + Mono',
+    descTh: 'สไตล์สตูดิโอวิศวกรรม เส้นคมชัด',
+    descEn: 'Technical drafting studio standard',
+    sansFamily: "'IBM Plex Sans Thai', 'IBM Plex Sans', sans-serif",
+    monoFamily: "'IBM Plex Mono', monospace",
+  },
+  {
+    id: 'prompt',
+    nameTh: 'Prompt (พร้อม)',
+    nameEn: 'Prompt + JetBrains Mono',
+    descTh: 'ไร้หัวเรขาคณิต โปร่ง ทันสมัย',
+    descEn: 'Geometric loopless Thai sans',
+    sansFamily: "'Prompt', sans-serif",
+    monoFamily: "'JetBrains Mono', monospace",
+  },
+  {
+    id: 'kanit',
+    nameTh: 'Kanit (คณิต)',
+    nameEn: 'Kanit + JetBrains Mono',
+    descTh: 'กระชับ เท่ สไตล์การบิน/วิศวกรรม',
+    descEn: 'Compact aerospace & instrument feel',
+    sansFamily: "'Kanit', sans-serif",
+    monoFamily: "'JetBrains Mono', monospace",
+  },
+];
 
 interface TopBarProps {
   t: Translations;
   unit: UnitSystem;
   lang: Language;
   workspace: AppWorkspace;
+  fontPreset: FontPreset;
   darkChrome: boolean;
   guideOpen: boolean;
   tableOpen: boolean;
@@ -31,6 +90,7 @@ interface TopBarProps {
   isFullscreen: boolean;
   copiedLink: boolean;
   onWorkspaceChange: (workspace: AppWorkspace) => void;
+  onFontPresetChange: (preset: FontPreset) => void;
   onUnitChange: (unit: UnitSystem) => void;
   onLangChange: (lang: Language) => void;
   onToggleGuide: () => void;
@@ -49,6 +109,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   unit,
   lang,
   workspace,
+  fontPreset,
   darkChrome,
   guideOpen,
   tableOpen,
@@ -56,6 +117,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   isFullscreen,
   copiedLink,
   onWorkspaceChange,
+  onFontPresetChange,
   onUnitChange,
   onLangChange,
   onToggleGuide,
@@ -70,6 +132,26 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const isTh = lang === 'th';
   const isPsychro = workspace === 'psychro';
+  const [fontMenuOpen, setFontMenuOpen] = useState(false);
+  const fontMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!fontMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (fontMenuRef.current && !fontMenuRef.current.contains(e.target as Node)) {
+        setFontMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFontMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [fontMenuOpen]);
 
   const ghostBtn = darkChrome
     ? 'text-[#b6beb9] hover:bg-[#222925] hover:text-[#f0eee9]'
@@ -116,7 +198,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {t.appTitle}
               </h1>
               <span
-                className={`hidden rounded px-1.5 py-0.5 font-mono-num text-[9.5px] font-semibold tracking-wider uppercase xl:inline-block ${
+                className={`hidden rounded px-1.5 py-0.5 font-mono-num text-[9.5px] font-semibold tracking-wider uppercase 2xl:inline-block ${
                   darkChrome
                     ? 'bg-[#222925] text-[#8da89c]'
                     : 'bg-[#f1ede4] text-[#5e5952]'
@@ -267,7 +349,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={onToggleGuide}
                 title={t.toolbar.guide}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                   guideOpen
                     ? 'bg-[#c2591a] text-white'
                     : darkChrome
@@ -276,8 +358,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }`}
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{t.toolbar.guide}</span>
-                <span className="font-mono-num lg:hidden">0–8</span>
+                <span className="hidden 2xl:inline">{t.toolbar.guide}</span>
+                <span className="font-mono-num 2xl:hidden">0–8</span>
               </button>
 
               <button
@@ -334,6 +416,89 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
             </>
           )}
+
+          {/* Live Font Picker Popover */}
+          <div ref={fontMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setFontMenuOpen((o) => !o)}
+              title={isTh ? 'เลือกแบบอักษร (5 ฟอนต์)' : 'Choose Font (5 presets)'}
+              aria-expanded={fontMenuOpen}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
+                fontMenuOpen ? activePill : ghostBtn
+              }`}
+            >
+              <Type className="h-3.5 w-3.5" />
+              <span className="hidden 2xl:inline">{isTh ? 'ฟอนต์' : 'Font'}</span>
+            </button>
+
+            {fontMenuOpen && (
+              <div
+                className={`studio-card absolute right-0 z-50 mt-2 w-72 rounded-xl p-2 shadow-xl ${
+                  darkChrome ? 'bg-[#171b19] text-[#f0eee9]' : 'bg-[#fcfbf8] text-[#1c1917]'
+                }`}
+              >
+                <div className="mb-1.5 flex items-center justify-between border-b border-[#e3ded2] px-2 pb-1.5 dark:border-[#28302c]">
+                  <span className="font-mono-num text-[10px] font-bold tracking-wider uppercase opacity-70">
+                    {isTh ? 'เลือกแบบอักษร (บันทึกอัตโนมัติ)' : 'Font Preset (Auto-Saved)'}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  {FONT_PRESETS.map((fp) => {
+                    const active = fontPreset === fp.id;
+                    return (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() => {
+                          onFontPresetChange(fp.id);
+                          setFontMenuOpen(false);
+                        }}
+                        className={`flex w-full items-start justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                          active
+                            ? darkChrome
+                              ? 'border-[#2e9e79] bg-[#1c2a24]'
+                              : 'border-[#0f4c3a] bg-[#edf4f0]'
+                            : darkChrome
+                              ? 'border-transparent hover:bg-[#1f2623]'
+                              : 'border-transparent hover:bg-[#f4f1ea]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div
+                            style={{ fontFamily: fp.sansFamily }}
+                            className="text-[13px] font-bold leading-snug"
+                          >
+                            {isTh ? fp.nameTh : fp.nameEn}
+                          </div>
+                          <div
+                            style={{ fontFamily: fp.sansFamily }}
+                            className="mt-0.5 text-[11px] opacity-70"
+                          >
+                            {isTh ? fp.descTh : fp.descEn}
+                          </div>
+                          <div className="mt-1 flex items-center gap-2 text-[10.5px] opacity-80">
+                            <span style={{ fontFamily: fp.sansFamily }}>
+                              {isTh ? 'ภาระความเย็น' : 'Cooling Load'}
+                            </span>
+                            <span
+                              style={{ fontFamily: fp.monoFamily }}
+                              className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]"
+                            >
+                              25.0°C · 1,454 W
+                            </span>
+                          </div>
+                        </div>
+                        {active && (
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0f4c3a] dark:text-[#6ee7b7]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Fullscreen & Theme */}
           <button

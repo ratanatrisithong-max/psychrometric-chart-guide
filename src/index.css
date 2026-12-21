@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 @layer base {
-  :root {
+  :root,
+  :root[data-font='ibm'] {
     --font-sans: 'IBM Plex Sans Thai', 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -16,6 +17,26 @@
     --studio-pine: #0f4c3a;
     --studio-pine-hover: #0a382b;
     --studio-copper: #c2591a;
+  }
+
+  :root[data-font='anuphan'] {
+    --font-sans: 'Anuphan', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  :root[data-font='sarabun'] {
+    --font-sans: 'Sarabun', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  :root[data-font='prompt'] {
+    --font-sans: 'Prompt', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  :root[data-font='kanit'] {
+    --font-sans: 'Kanit', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
   .dark {
