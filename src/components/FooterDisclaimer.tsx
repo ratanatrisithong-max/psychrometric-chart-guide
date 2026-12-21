@@ -9,10 +9,10 @@ interface FooterDisclaimerProps {
 export const FooterDisclaimer: React.FC<FooterDisclaimerProps> = ({ t, darkChrome }) => {
   return (
     <footer
-      className={`shrink-0 border-t px-3 py-1.5 text-center text-[11px] ${
+      className={`shrink-0 border-t px-4 py-1.5 text-center text-[11px] tracking-tight ${
         darkChrome
-          ? 'border-slate-800 bg-slate-950 text-slate-400'
-          : 'border-slate-200 bg-slate-50 text-slate-500'
+          ? 'border-[#252d29] bg-[#131715] text-[#8d9691]'
+          : 'border-[#e3ded2] bg-[#f4f1ea] text-[#6b655c]'
       }`}
     >
       {t.footer.disclaimer}

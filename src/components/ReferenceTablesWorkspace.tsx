@@ -316,28 +316,39 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
     (category === 'all' || category === 'internal') &&
     (!q || filteredCities.length > 0 || filteredOccupants.length > 0 || filteredQuickFactors.length > 0);
 
-  const cardBg = darkChrome
-    ? 'border-slate-800 bg-slate-900 text-slate-100'
-    : 'border-slate-200 bg-white text-slate-900';
-  const subBg = darkChrome ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200 bg-slate-50/80';
-  const selClass = `rounded-lg border px-2 py-1.5 text-xs font-semibold outline-none focus:border-[#006B4E] ${
-    darkChrome
-      ? 'border-slate-700 bg-slate-950 text-slate-100'
-      : 'border-slate-300 bg-white text-slate-900'
-  }`;
+  const cardBg = 'studio-card rounded-xl';
+  const subBg = 'studio-tray rounded-lg';
+  const selClass = 'studio-input rounded-lg px-2 py-1.5 text-xs font-semibold outline-none';
 
   const uUnit = isSI ? 'W/m²·K' : 'Btu/h·ft²·°F';
   const cltdUnit = isSI ? 'K (°C)' : '°F';
   const shgfUnit = isSI ? 'W/m²' : 'Btu/h·ft²';
 
   return (
-    <div className="h-full overflow-y-auto p-3 pb-10 sm:p-4 sm:pb-12">
+    <div className="h-full overflow-y-auto px-3.5 py-4 pb-10 sm:px-5 sm:py-5 sm:pb-12">
       <div className="mx-auto max-w-7xl space-y-4">
+        {/* Editorial Module Header */}
+        <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[#e3ded2] pb-3 dark:border-[#28302c]">
+          <div>
+            <div className="font-mono-num text-[10.5px] font-semibold tracking-widest text-[#c2591a] uppercase dark:text-[#e58344]">
+              MODULE 03 · DESIGN DATA &amp; LOOKUP ENGINE ({unit})
+            </div>
+            <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+              {isTh ? 'ตารางเปิดค่ามาตรฐาน & ระบบค้นหาด่วน' : 'Engineering Data Tables & Smart Lookup'}
+            </h2>
+          </div>
+          <p className="text-xs text-[#6b655c] dark:text-[#8d9691]">
+            {isTh
+              ? 'ค้นหาหรือเลือกพารามิเตอร์แล้วกดส่งค่าข้ามไปคำนวณในหน้า 02 ภาระความเย็นได้ทันที'
+              : 'Search or pick parameters directly — send values straight to Cooling Load in one click'}
+          </p>
+        </div>
+
         {/* TOP SEARCH ENGINE + CATEGORY PILLS */}
-        <section className={`rounded-2xl border p-3.5 shadow-xs ${cardBg}`}>
+        <section className={`p-3.5 sm:p-4 ${cardBg}`}>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#006B4E]" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#0f4c3a] dark:text-[#6ee7b7]" />
               <input
                 type="text"
                 value={query}
@@ -347,11 +358,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                     ? 'ค้นหาค่าจากทุกตารางทันที... เช่น กรุงเทพ, อิฐ, หลังคา, ม่าน, คน, SHGF, CLTD, LM, SLF, ฟิล์ม, 25.831, ACH'
                     : 'Search across all HVAC tables... e.g., Bangkok, brick, roof, blinds, office, SHGF, CLTD, LM, SLF, film, ACH'
                 }
-                className={`w-full rounded-xl border py-2 pr-9 pl-9 text-xs font-medium outline-none focus:border-[#006B4E] sm:text-sm ${
-                  darkChrome
-                    ? 'border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500'
-                    : 'border-slate-300 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:bg-white'
-                }`}
+                className="studio-input w-full rounded-lg py-2 pr-9 pl-9 text-xs font-medium outline-none sm:text-sm"
               />
               {query && (
                 <button
@@ -381,10 +388,10 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                   onClick={() => setCategory(c.id)}
                   className={`rounded-lg px-2.5 py-1.5 transition-colors ${
                     category === c.id
-                      ? 'bg-[#006B4E] text-white shadow-xs'
+                      ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
                       : darkChrome
-                        ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        ? 'bg-[#1e2421] text-[#b6beb9] hover:bg-[#262f2b]'
+                        : 'bg-[#f4f1ea] text-[#57524b] hover:bg-[#eae5da]'
                   }`}
                 >
                   {c.label}
@@ -436,7 +443,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
         {showCltd && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* 1A: Smart Wall CLTD Finder + Wall Group Lookup */}
-            <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+            <section className={`p-4 sm:p-5 ${cardBg}`}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-[#006B4E]" />
@@ -510,12 +517,12 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
               </div>
 
               {/* Big Instant Readout */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/90 p-3 dark:bg-emerald-950/45">
+              <div className="studio-tray mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 dark:border-l-[#34d399]">
                 <div>
-                  <div className="text-[10.5px] font-semibold opacity-75">
+                  <div className="text-[10.5px] font-semibold opacity-70">
                     Wall CLTD (Group {wallGroup} • {wallDir} • {String(wallHour).padStart(2, '0')}:00)
                   </div>
-                  <div className="font-mono-num text-2xl font-extrabold text-[#006B4E] dark:text-emerald-300">
+                  <div className="font-mono-num text-2xl font-extrabold text-[#0f4c3a] dark:text-[#6ee7b7]">
                     {wallCltdValue} <span className="text-xs font-semibold">{cltdUnit}</span>
                   </div>
                 </div>
@@ -526,7 +533,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                   <button
                     type="button"
                     onClick={() => copyText('wall-cltd', String(wallCltdValue))}
-                    className="mt-1 inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#006B4E] hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300"
+                    className="mt-1 inline-flex items-center gap-1 rounded-md border border-[#d6cfc0] bg-[#fcfbf8] px-2 py-0.5 text-[11px] font-semibold text-[#0f4c3a] hover:bg-[#edf4f0] dark:border-[#2e3833] dark:bg-[#161a18] dark:text-[#6ee7b7]"
                   >
                     {copiedKey === 'wall-cltd' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                     <span>{copiedKey === 'wall-cltd' ? (isTh ? 'คัดลอกแล้ว' : 'Copied') : (isTh ? 'คัดลอก' : 'Copy')}</span>
@@ -550,10 +557,10 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                         onClick={() => setWallHour(hr)}
                         className={`rounded border py-1 text-center transition-colors ${
                           active
-                            ? 'border-[#006B4E] bg-[#006B4E] font-bold text-white'
+                            ? 'border-[#0f4c3a] bg-[#0f4c3a] font-bold text-[#fcfbf8] dark:border-[#2e9e79] dark:bg-[#2e9e79] dark:text-[#0c1411]'
                             : darkChrome
-                              ? 'border-slate-800 bg-slate-950 hover:border-slate-600'
-                              : 'border-slate-200 bg-slate-50 hover:border-emerald-400'
+                              ? 'border-[#252d29] bg-[#141816] hover:border-[#37423c]'
+                              : 'border-[#e3ded2] bg-[#f7f4ed] hover:border-[#0f4c3a]/50'
                         }`}
                       >
                         <div className="text-[9px] opacity-65">{String(hr).padStart(2, '0')}</div>
@@ -604,7 +611,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
             {/* 1B: Smart Flat Roof CLTD + Glass CLTD + LM Correction */}
             <div className="space-y-4">
               {/* Flat Roof CLTD */}
-              <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+              <section className={`p-4 sm:p-5 ${cardBg}`}>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ThermometerSun className="h-4 w-4 text-orange-600" />
@@ -682,22 +689,22 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                   </select>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-orange-50/80 px-3 py-2.5 font-mono-num dark:bg-orange-950/35">
+                <div className="studio-tray mt-2.5 flex items-center justify-between rounded-lg border-l-2 border-l-[#c2591a] px-3 py-2.5 font-mono-num">
                   <div>
-                    <span className="text-[10.5px] opacity-75">CLTD = </span>
-                    <span className="text-xl font-extrabold text-orange-700 dark:text-orange-300">
+                    <span className="text-[10.5px] opacity-70">CLTD = </span>
+                    <span className="text-xl font-extrabold text-[#c2591a] dark:text-[#e58344]">
                       {roofCltdValue}
                     </span>{' '}
                     <span className="text-xs">{cltdUnit}</span>
                   </div>
                   <div className="text-xs">
-                    U = <b className="text-[#006B4E] dark:text-emerald-300">{roofU}</b> {uUnit}
+                    U = <b className="text-[#0f4c3a] dark:text-[#6ee7b7]">{roofU}</b> {uUnit}
                   </div>
                 </div>
               </section>
 
               {/* LM Correction + Glass CLTD */}
-              <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+              <section className={`p-4 sm:p-5 ${cardBg}`}>
                 <h2 className="mb-2.5 text-sm font-bold">
                   {isTh
                     ? `3. ตัวปรับแก้ละติจูด/เดือน LM (${isSI ? 'ตาราง 2.4 SI' : 'Table 6.4 IP'}) & กระจก Glass CLTD`
@@ -750,10 +757,10 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                   </label>
                 </div>
 
-                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-sky-50/80 px-3 py-2 dark:bg-sky-950/35">
+                <div className="studio-tray mt-2.5 flex items-center justify-between rounded-lg border-l-2 border-l-[#0f4c3a] px-3 py-2 dark:border-l-[#34d399]">
                   <div className="font-mono-num">
-                    <span className="text-[11px] opacity-75">LM ({safeLmLat}, {lmMonth}, {lmDir}) = </span>
-                    <span className="text-lg font-extrabold text-sky-700 dark:text-sky-300">
+                    <span className="text-[11px] opacity-70">LM ({safeLmLat}, {lmMonth}, {lmDir}) = </span>
+                    <span className="text-lg font-extrabold text-[#0f4c3a] dark:text-[#6ee7b7]">
                       {lmVal > 0 ? `+${lmVal}` : lmVal}
                     </span>{' '}
                     <span className="text-xs">{cltdUnit}</span>
@@ -767,7 +774,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
                         cltdLm: lmVal,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0f4c3a] px-2.5 py-1 text-xs font-semibold text-[#fcfbf8] hover:bg-[#0a382b] dark:bg-[#2e9e79] dark:text-[#0c1411]"
                   >
                     <span>{isTh ? 'ส่ง LM ไปการ์ด 2' : 'Send LM'}</span>
                     <ArrowRight className="h-3 w-3" />
@@ -819,10 +826,10 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
             SECTION 2: SMART SOLAR FINDER (SHGF + SC + CLF + Overhang SLF)
            ================================================================ */}
         {showSolar && (
-          <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+          <section className={`p-4 sm:p-5 ${cardBg}`}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sun className="h-4 w-4 text-amber-500" />
+                <Sun className="h-4 w-4 text-[#c2591a]" />
                 <h2 className="text-sm font-bold">
                   {isTh
                     ? `4. ตัวช่วยเปิดค่ารังสีอาทิตย์ครบชุด — SHGF + SC + CLF + กันสาด SLF (${isSI ? 'ตาราง 2.5–2.7 SI' : 'Table 6.6–6.11 IP'})`
@@ -997,7 +1004,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
         {showMaterials && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Air Films + Glass U */}
-            <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+            <section className={`p-4 sm:p-5 ${cardBg}`}>
               <div className="mb-2.5 flex items-center gap-2">
                 <Layers className="h-4 w-4 text-[#006B4E]" />
                 <h2 className="text-sm font-bold">
@@ -1061,7 +1068,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
             </section>
 
             {/* Common Building Material Thermal Conductivity k */}
-            <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+            <section className={`p-4 sm:p-5 ${cardBg}`}>
               <h2 className="mb-2.5 text-sm font-bold">
                 {isTh ? '6. ค่าการนำความร้อนวัสดุยอดนิยม (Thermal Conductivity k)' : '6. Common Building Material Conductivity (k)'}
               </h2>
@@ -1099,7 +1106,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
         {showInternal && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* Occupants Heat Gain */}
-            <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+            <section className={`p-4 sm:p-5 ${cardBg}`}>
               <div className="mb-2.5 flex items-center gap-2">
                 <Users className="h-4 w-4 text-violet-600" />
                 <h2 className="text-sm font-bold">
@@ -1158,7 +1165,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
             {/* Thailand Outdoor Design Cities + Vent / ACH / Allowances */}
             <div className="space-y-4">
               {/* Thailand Cities */}
-              <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+              <section className={`p-4 sm:p-5 ${cardBg}`}>
                 <div className="mb-2.5 flex items-center gap-2">
                   <CloudSun className="h-4 w-4 text-sky-600" />
                   <h2 className="text-sm font-bold">
@@ -1211,7 +1218,7 @@ export const ReferenceTablesWorkspace: React.FC<ReferenceTablesWorkspaceProps> =
               </section>
 
               {/* Ventilation, Infiltration ACH & Allowances */}
-              <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
+              <section className={`p-4 sm:p-5 ${cardBg}`}>
                 <h2 className="mb-2.5 text-sm font-bold">
                   {isTh ? '9. อากาศระบาย (OA), อากาศรั่วไหล (ACH/Crack) & ค่าเผื่อต่างๆ' : '9. Ventilation OA, Infiltration (ACH/Crack) & Allowances'}
                 </h2>

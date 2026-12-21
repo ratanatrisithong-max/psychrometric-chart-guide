@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Layers, Plane, Plus, Sun, ThermometerSun, Trash2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Plane, Plus, Trash2 } from 'lucide-react';
 import {
   WallLayer,
   computeCltdConduction,
@@ -203,15 +203,9 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
     ]
   );
 
-  const cardBg = darkChrome
-    ? 'border-slate-800 bg-slate-900 text-slate-100'
-    : 'border-slate-200 bg-white text-slate-900';
-  const subBg = darkChrome ? 'border-slate-800 bg-slate-800/50' : 'border-slate-200 bg-slate-50/80';
-  const inpBase = `rounded-md border px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none focus:border-[#006B4E] ${
-    darkChrome
-      ? 'border-slate-700 bg-slate-950 text-slate-100'
-      : 'border-slate-300 bg-white text-slate-900'
-  }`;
+  const cardBg = 'studio-card rounded-xl';
+  const subBg = 'studio-tray rounded-lg';
+  const inpBase = 'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
   const inp = `w-24 ${inpBase}`;
   const inpSm = `w-14 ${inpBase}`;
 
@@ -221,13 +215,30 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   };
 
   return (
-    <div className="h-full overflow-y-auto p-3 pb-8 sm:p-4 sm:pb-10">
+    <div className="h-full overflow-y-auto px-3.5 py-4 pb-10 sm:px-5 sm:py-5 sm:pb-12">
+      {/* Editorial Module Header */}
+      <div className="mx-auto mb-4 flex max-w-7xl flex-wrap items-end justify-between gap-2 border-b border-[#e3ded2] pb-3 dark:border-[#28302c]">
+        <div>
+          <div className="font-mono-num text-[10.5px] font-semibold tracking-widest text-[#c2591a] uppercase dark:text-[#e58344]">
+            MODULE 02 · CLTD / CLF METHOD ({unit})
+          </div>
+          <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+            {isTh ? 'คำนวณภาระการทำความเย็น (Cooling Load Worksheet)' : 'Cooling Load Calculation Worksheet'}
+          </h2>
+        </div>
+        <p className="text-xs text-[#6b655c] dark:text-[#8d9691]">
+          {isTh
+            ? 'ไล่กรอกจาก 01 → 04 ระบบสรุปยอด RSCL / RLCL / CTCL และส่งต่อไปพล็อตบนแผนภูมิได้ทันที'
+            : 'Complete cards 01 → 04 to compute RSCL, RLCL, CTCL & transfer directly to Psychrometrics'}
+        </p>
+      </div>
+
       {lastAppliedLabel && (
-        <div className="mx-auto mb-3 flex max-w-7xl items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+        <div className="mx-auto mb-3.5 flex max-w-7xl items-center justify-between gap-2 rounded-xl border border-[#0f4c3a]/30 bg-[#edf4f0] px-3.5 py-2 text-xs font-semibold text-[#0f4c3a] dark:border-[#2e9e79]/40 dark:bg-[#192822] dark:text-[#86efac]">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#006B4E] dark:text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>
-              {isTh ? 'ดึงค่าจากตารางเปิดค่าเรียบร้อย: ' : 'Applied from Reference Tables: '}
+              {isTh ? 'ดึงค่าจากตารางเปิดค่าเรียบร้อย: ' : 'Applied from Data Tables: '}
               <b className="font-mono-num">{lastAppliedLabel}</b>
             </span>
           </div>
@@ -242,13 +253,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
       )}
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
         {/* CARD 1: Multi-Layer Wall/Roof U-Factor & R_T */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
             <div className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-[#006B4E]" />
-              <h2 className="text-sm font-bold">
-                {isTh ? '1. คำนวณค่า R รวม และ U-Factor ผนัง/หลังคา' : '1. Multi-Layer R_T & U-Factor'}
-              </h2>
+              <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
+                01
+              </span>
+              <h3 className="text-sm font-bold">
+                {isTh ? 'ค่าความต้านทานความร้อนรวม (R_T) & U-Factor' : 'Multi-Layer R_T & U-Factor'}
+              </h3>
             </div>
             <button
               type="button"
@@ -265,7 +278,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                   },
                 ])
               }
-              className="inline-flex items-center gap-1 rounded-lg bg-[#006B4E] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#00553E]"
+              className="inline-flex items-center gap-1 rounded-lg bg-[#0f4c3a] px-2.5 py-1 text-xs font-semibold text-[#fcfbf8] transition-colors hover:bg-[#0a382b] dark:bg-[#2e9e79] dark:text-[#0c1411]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{isTh ? 'เพิ่มชั้นวัสดุ' : 'Add Layer'}</span>
@@ -392,15 +405,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             ))}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50/80 p-3 dark:bg-emerald-950/40">
-            <div className="flex flex-wrap gap-4 font-mono-num text-xs">
+          <div className="studio-tray mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 dark:border-l-[#34d399]">
+            <div className="flex flex-wrap gap-5 font-mono-num text-xs">
               <div>
-                <div className="text-[10px] opacity-70">R_total ({rUnit})</div>
+                <div className="text-[10px] opacity-65">R_total ({rUnit})</div>
                 <div className="text-sm font-bold">{uResult.totalR.toFixed(4)}</div>
               </div>
               <div>
-                <div className="text-[10px] opacity-70">U = 1 / R_T ({uUnit})</div>
-                <div className="text-sm font-bold text-[#006B4E] dark:text-emerald-300">
+                <div className="text-[10px] opacity-65">U = 1 / R_T ({uUnit})</div>
+                <div className="text-sm font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                   {uResult.uFactor.toFixed(3)}
                 </div>
               </div>
@@ -408,7 +421,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             <button
               type="button"
               onClick={() => setCondU(Number(uResult.uFactor.toFixed(3)))}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#006B4E] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#00553E]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#0f4c3a]/30 bg-[#edf4f0] px-2.5 py-1.5 text-xs font-semibold text-[#0f4c3a] transition-colors hover:bg-[#dfece5] dark:border-[#2e9e79]/40 dark:bg-[#1d2b25] dark:text-[#6ee7b7]"
             >
               <span>{isTh ? 'ส่งค่า U ไปช่อง CLTD' : 'Use U in CLTD'}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -417,24 +430,28 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
         </section>
 
         {/* CARD 2: Conduction (CLTD_cor) */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
             <div className="flex items-center gap-2">
-              <ThermometerSun className="h-4 w-4 text-orange-600" />
-              <h2 className="text-sm font-bold">
-                {isTh ? '2. การนำความร้อนผนัง/หลังคา/กระจก (CLTD_cor)' : '2. Exterior Conduction (CLTD_cor)'}
-              </h2>
+              <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
+                02
+              </span>
+              <h3 className="text-sm font-bold">
+                {isTh ? 'การนำความร้อนผนัง/หลังคา/กระจก (CLTD_cor)' : 'Exterior Conduction (CLTD_cor)'}
+              </h3>
             </div>
             <div
-              className={`inline-flex rounded-lg p-0.5 text-[11px] font-semibold ${
-                darkChrome ? 'bg-slate-800' : 'bg-slate-100'
+              className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+                darkChrome ? 'border-[#28302c] bg-[#101312]' : 'border-[#e3ded2] bg-[#f4f1ea]'
               }`}
             >
               <button
                 type="button"
                 onClick={() => setSurfaceType('opaque')}
                 className={`rounded-md px-2 py-0.5 ${
-                  surfaceType === 'opaque' ? 'bg-[#006B4E] text-white' : 'opacity-70'
+                  surfaceType === 'opaque'
+                    ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                    : 'opacity-70'
                 }`}
               >
                 {isTh ? 'ผนัง/หลังคาทึบ' : 'Wall / Roof'}
@@ -443,7 +460,9 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 type="button"
                 onClick={() => setSurfaceType('glass')}
                 className={`rounded-md px-2 py-0.5 ${
-                  surfaceType === 'glass' ? 'bg-[#006B4E] text-white' : 'opacity-70'
+                  surfaceType === 'glass'
+                    ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                    : 'opacity-70'
                 }`}
               >
                 {isTh ? 'กระจก' : 'Glass'}
@@ -503,22 +522,22 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-orange-50/80 p-3 font-mono-num text-xs dark:bg-orange-950/35">
+          <div className="studio-tray mt-3.5 grid grid-cols-3 gap-2 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
             <div>
-              <div className="text-[10px] opacity-70">t_m = t_o - DR/2</div>
+              <div className="text-[10px] opacity-65">t_m = t_o - DR/2</div>
               <div className="text-sm font-bold">
                 {cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">CLTD_cor</div>
-              <div className="text-sm font-bold text-orange-700 dark:text-orange-300">
+              <div className="text-[10px] opacity-65">CLTD_cor</div>
+              <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {cltdResult.cltdCorrected.toFixed(2)} {isSI ? 'K' : '°F'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">Q = U·A·CLTD_c</div>
-              <div className="text-sm font-bold text-[#006B4E] dark:text-emerald-300">
+              <div className="text-[10px] opacity-65">Q = U·A·CLTD_c</div>
+              <div className="text-sm font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                 {Math.round(cltdResult.load).toLocaleString()} {powerUnit}
               </div>
             </div>
@@ -526,12 +545,14 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
         </section>
 
         {/* CARD 3: Solar Gain & External Overhang Shading (SLF) */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center gap-2">
-            <Sun className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-bold">
-              {isTh ? '3. รังสีอาทิตย์ผ่านกระจก & กันสาดบังแดด (SLF)' : '3. Solar Through Glass & Overhang Shading (SLF)'}
-            </h2>
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
+            <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
+              03
+            </span>
+            <h3 className="text-sm font-bold">
+              {isTh ? 'รังสีอาทิตย์ผ่านกระจก & กันสาดบังแดด (SLF)' : 'Solar Through Glass & Overhang Shading (SLF)'}
+            </h3>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -577,22 +598,22 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-amber-50/80 p-3 font-mono-num text-xs dark:bg-amber-950/35">
+          <div className="studio-tray mt-3.5 grid grid-cols-3 gap-2 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
             <div>
-              <div className="text-[10px] opacity-70">{isTh ? 'เงาตก / พื้นที่ร่ม' : 'Shadow / Shaded A'}</div>
+              <div className="text-[10px] opacity-65">{isTh ? 'เงาตก / พื้นที่ร่ม' : 'Shadow / Shaded A'}</div>
               <div className="font-bold">
                 {solarResult.shadowDrop.toFixed(2)} / {solarResult.shadedArea.toFixed(2)} {areaUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">{isTh ? 'พื้นที่รับแดด' : 'Sunlit Area'}</div>
+              <div className="text-[10px] opacity-65">{isTh ? 'พื้นที่รับแดด' : 'Sunlit Area'}</div>
               <div className="font-bold">
                 {solarResult.sunlitArea.toFixed(2)} {areaUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">Q_solar</div>
-              <div className="text-sm font-bold text-amber-700 dark:text-amber-300">
+              <div className="text-[10px] opacity-65">Q_solar</div>
+              <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {Math.round(solarResult.qTotal).toLocaleString()} {powerUnit}
               </div>
             </div>
@@ -600,11 +621,16 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
         </section>
 
         {/* CARD 4: Internal, Infiltration, Ventilation & Room/Coil Rollup */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold">
-              {isTh ? '4. โหลดภายใน + อากาศรั่วไหล/ระบายอากาศ → สรุปภาระคอยล์' : '4. Internal, Infiltration, Ventilation & Rollup'}
-            </h2>
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
+                04
+              </span>
+              <h3 className="text-sm font-bold">
+                {isTh ? 'โหลดภายใน + อากาศรั่วไหล/ระบายอากาศ → สรุปภาระคอยล์' : 'Internal, Infiltration, Ventilation & Rollup'}
+              </h3>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -680,34 +706,34 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           </div>
 
           {/* Summary Table */}
-          <div className="mt-3 rounded-xl border border-[#006B4E]/40 bg-emerald-50/70 p-3 font-mono-num text-xs dark:bg-emerald-950/35">
+          <div className="studio-tray mt-3.5 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 font-mono-num text-xs dark:border-l-[#34d399]">
             <div className="grid grid-cols-2 gap-x-4 gap-y-1">
               <div className="flex justify-between">
-                <span className="opacity-75">Room Sensible (RSCL)</span>
+                <span className="opacity-70">Room Sensible (RSCL)</span>
                 <b>{Math.round(rollup.roomSensible).toLocaleString()} {powerUnit}</b>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">Room Latent (RLCL)</span>
+                <span className="opacity-70">Room Latent (RLCL)</span>
                 <b>{Math.round(rollup.roomLatent).toLocaleString()} {powerUnit}</b>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">Infiltration Flow</span>
+                <span className="opacity-70">Infiltration Flow</span>
                 <b>{rollup.infiltrationFlow.toFixed(1)} {flowUnit}</b>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">Vent OA (S / L)</span>
+                <span className="opacity-70">Vent OA (S / L)</span>
                 <b>{Math.round(rollup.ventSensible).toLocaleString()} / {Math.round(rollup.ventLatent).toLocaleString()}</b>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">Coil Sensible (CSCL)</span>
+                <span className="opacity-70">Coil Sensible (CSCL)</span>
                 <b>{Math.round(rollup.coilSensible).toLocaleString()} {powerUnit}</b>
               </div>
               <div className="flex justify-between">
-                <span className="opacity-75">Coil Latent (CLCL)</span>
+                <span className="opacity-70">Coil Latent (CLCL)</span>
                 <b>{Math.round(rollup.coilLatent).toLocaleString()} {powerUnit}</b>
               </div>
-              <div className="col-span-2 mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/30 pt-1.5 text-sm">
-                <span className="font-bold text-[#006B4E] dark:text-emerald-300">
+              <div className="col-span-2 mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#e3ded2] pt-2 text-sm dark:border-[#2a332e]">
+                <span className="font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                   CTCL: {Math.round(rollup.coilTotal).toLocaleString()} {powerUnit} ({rollup.tons.toFixed(2)} TR)
                 </span>
                 <span className="text-xs font-semibold">

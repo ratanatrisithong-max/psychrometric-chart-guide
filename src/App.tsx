@@ -763,8 +763,8 @@ export function App() {
     <div className="flex h-full flex-col">
       {/* Sidebar Tabs */}
       <div
-        className={`grid shrink-0 grid-cols-3 border-b p-1.5 ${
-          darkChrome ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-slate-50'
+        className={`grid shrink-0 grid-cols-3 gap-1 border-b p-1.5 ${
+          darkChrome ? 'border-[#262e2a] bg-[#141816]' : 'border-[#e3ded2] bg-[#f4f1ea]'
         }`}
       >
         {(
@@ -783,10 +783,12 @@ export function App() {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-all ${
                 active
-                  ? 'bg-[#006B4E] text-white shadow-xs'
+                  ? darkChrome
+                    ? 'bg-[#2e9e79] text-[#0c1411] shadow-2xs'
+                    : 'bg-[#0f4c3a] text-[#fcfbf8] shadow-2xs'
                   : darkChrome
-                    ? 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                    ? 'text-[#9ca39f] hover:bg-[#1e2421] hover:text-[#f0eee9]'
+                    : 'text-[#5e5952] hover:bg-[#fcfbf8] hover:text-[#1c1917]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -914,7 +916,7 @@ export function App() {
     <div
       ref={rootRef}
       className={`flex h-full min-h-screen flex-col overflow-hidden ${
-        darkChrome ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'
+        darkChrome ? 'dark bg-[#101312] text-[#f0eee9]' : 'bg-[#f4f1ea] text-[#1c1917]'
       }`}
     >
       <TopBar
@@ -1036,10 +1038,10 @@ export function App() {
         {/* Desktop Right Sidebar */}
         {panelOpen && (
           <aside
-            className={`hidden w-[370px] shrink-0 border-l xl:w-[395px] lg:flex lg:flex-col ${
+            className={`hidden w-[372px] shrink-0 border-l xl:w-[398px] lg:flex lg:flex-col ${
               darkChrome
-                ? 'border-slate-800 bg-slate-900 text-slate-100'
-                : 'border-slate-200 bg-white text-slate-900'
+                ? 'border-[#262e2a] bg-[#161a18] text-[#f0eee9]'
+                : 'border-[#e3ded2] bg-[#fcfbf8] text-[#1c1917]'
             }`}
           >
             {sidebarContent}
@@ -1075,7 +1077,7 @@ export function App() {
       )}
 
       {/* Keep CoolingLoadWorkspace mounted so values persist when hopping to Tables tab! */}
-      <main className={workspace === 'cooling' ? 'min-h-0 flex-1 overflow-y-auto' : 'hidden'}>
+      <main className={workspace === 'cooling' ? 'studio-paper min-h-0 flex-1 overflow-y-auto' : 'hidden'}>
         <CoolingLoadWorkspace
           lang={lang}
           unit={unit}
@@ -1086,7 +1088,7 @@ export function App() {
       </main>
 
       {workspace === 'tables' && (
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="studio-paper min-h-0 flex-1 overflow-y-auto">
           <ReferenceTablesWorkspace
             lang={lang}
             unit={unit}
@@ -1097,7 +1099,7 @@ export function App() {
       )}
 
       {workspace === 'refrig' && (
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main className="studio-paper min-h-0 flex-1 overflow-y-auto">
           <RefrigerationWorkspace lang={lang} unit={unit} darkChrome={darkChrome} />
         </main>
       )}

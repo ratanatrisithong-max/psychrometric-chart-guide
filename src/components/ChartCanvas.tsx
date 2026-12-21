@@ -506,15 +506,15 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
   return (
     <div
       className={`flex min-h-0 flex-1 flex-col overflow-hidden select-none ${
-        darkChrome ? 'bg-slate-900' : 'bg-slate-100'
+        darkChrome ? 'bg-[#121614]' : 'bg-[#f4f1ea]'
       }`}
     >
       {/* Dedicated Compact Layer, Snap & Zoom Strip above Canvas (never covers chart!) */}
       <div
-        className={`flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-2.5 py-1.5 ${
+        className={`flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b px-3 py-1.5 ${
           darkChrome
-            ? 'border-slate-800 bg-slate-900/95 text-slate-200'
-            : 'border-slate-200 bg-slate-50/95 text-slate-700'
+            ? 'border-[#262e2a] bg-[#161a18] text-[#d5ded9]'
+            : 'border-[#e3ded2] bg-[#f7f4ed] text-[#44403c]'
         }`}
       >
         <div className="flex flex-wrap items-center gap-1">
@@ -528,11 +528,13 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                   on
                     ? item.key === 'dimGrid'
-                      ? 'bg-amber-500 text-white'
-                      : 'bg-[#006B4E] text-white'
+                      ? 'bg-[#c2591a] text-white'
+                      : darkChrome
+                        ? 'bg-[#2e9e79] text-[#0c1411]'
+                        : 'bg-[#0f4c3a] text-[#fcfbf8]'
                     : darkChrome
-                      ? 'bg-slate-800/70 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[#1e2421] text-[#8d9691] hover:bg-[#252d29] hover:text-[#f0eee9]'
+                      : 'bg-[#fcfbf8] text-[#5e5952] ring-1 ring-[#e3ded2] hover:bg-[#efeae0] hover:text-[#1c1917]'
                 }`}
               >
                 {item.label}
@@ -547,10 +549,10 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
             title={t.toolbar.snapGrid}
             className={`ml-0.5 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
               snapToGrid
-                ? 'bg-sky-600 text-white'
+                ? 'bg-[#c2591a] text-white'
                 : darkChrome
-                  ? 'bg-slate-800/70 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#1e2421] text-[#8d9691] hover:bg-[#252d29] hover:text-[#f0eee9]'
+                  : 'bg-[#fcfbf8] text-[#5e5952] ring-1 ring-[#e3ded2] hover:bg-[#efeae0] hover:text-[#1c1917]'
             }`}
           >
             <Magnet className="h-3 w-3" />
@@ -562,8 +564,8 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
         <div
           className={`flex items-center gap-0.5 rounded-lg border p-0.5 ${
             darkChrome
-              ? 'border-slate-700/80 bg-slate-800/80 text-slate-200'
-              : 'border-slate-200 bg-white text-slate-700'
+              ? 'border-[#28302c] bg-[#101312] text-[#d5ded9]'
+              : 'border-[#e3ded2] bg-[#fcfbf8] text-[#44403c]'
           }`}
         >
           <button
@@ -632,16 +634,16 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
       <div
         className={`hidden shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5 sm:flex ${
           darkChrome
-            ? 'border-slate-800 bg-slate-950/90 text-slate-200'
-            : 'border-slate-200 bg-white text-slate-800'
+            ? 'border-[#262e2a] bg-[#161a18] text-[#e5e3dc]'
+            : 'border-[#e3ded2] bg-[#fcfbf8] text-[#1c1917]'
         }`}
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-num text-[11.5px]">
           <span
             className={`rounded px-1.5 py-0.5 font-sans text-[10px] font-bold uppercase ${
               isHovering
-                ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200'
-                : 'bg-orange-100 text-orange-800 dark:bg-orange-900/60 dark:text-orange-200'
+                ? 'bg-[#edf4f0] text-[#0f4c3a] dark:bg-[#1d2b25] dark:text-[#6ee7b7]'
+                : 'bg-[#f8ede5] text-[#c2591a] dark:bg-[#332118] dark:text-[#f0a573]'
             }`}
           >
             {isHovering ? (lang === 'th' ? 'เมาส์' : 'Hover') : 'P'}
@@ -654,11 +656,11 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
               title={lang === 'th' ? 'คลิกเพื่อคัดลอกค่านี้' : 'Click to copy value'}
               className={`rounded px-1 py-0.5 transition-colors ${
                 copiedKey === m.key
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200'
-                  : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-[#edf4f0] text-[#0f4c3a] dark:bg-[#1d2b25] dark:text-[#6ee7b7]'
+                  : 'hover:bg-[#f2eee6] dark:hover:bg-[#222925]'
               }`}
             >
-              <b className="text-[#006B4E] dark:text-emerald-400">{m.key}</b>{' '}
+              <b className="text-[#0f4c3a] dark:text-[#5eead4]">{m.key}</b>{' '}
               <span>{copiedKey === m.key ? '✓' : m.val}</span>
             </button>
           ))}
@@ -669,10 +671,10 @@ export const ChartCanvas: React.FC<ChartCanvasProps> = ({
           onClick={handleCopyAllQuick}
           className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-colors ${
             copiedKey === 'ALL'
-              ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+              ? 'border-[#0f4c3a] bg-[#edf4f0] text-[#0f4c3a]'
               : darkChrome
-                ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                ? 'border-[#2b342f] bg-[#1e2421] text-[#d5ded9] hover:bg-[#262f2b]'
+                : 'border-[#ddd7c8] bg-[#f7f4ed] text-[#44403c] hover:bg-[#efeae0]'
           }`}
         >
           {copiedKey === 'ALL' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}

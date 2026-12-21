@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Activity,
   BookMarked,
   BookOpen,
   Check,
@@ -11,12 +10,9 @@ import {
   Moon,
   PanelRightClose,
   PanelRightOpen,
-  Search,
   Share2,
-  Snowflake,
   Sun,
   Table2,
-  ThermometerSun,
 } from 'lucide-react';
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language, Translations } from '../i18n/types';
@@ -74,35 +70,64 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const isTh = lang === 'th';
   const isPsychro = workspace === 'psychro';
-  const iconBtnClass = darkChrome
-    ? 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+
+  const ghostBtn = darkChrome
+    ? 'text-[#b6beb9] hover:bg-[#222925] hover:text-[#f0eee9]'
+    : 'text-[#57524b] hover:bg-[#efeae0] hover:text-[#1c1917]';
+
+  const activePill = darkChrome
+    ? 'bg-[#2e9e79] text-[#0c1411] font-semibold'
+    : 'bg-[#0f4c3a] text-[#fcfbf8] font-semibold';
+
+  const navItems: Array<{ id: AppWorkspace; num: string; label: string; short: string }> = [
+    { id: 'psychro', num: '01', label: isTh ? 'ไซโครเมตริก' : 'Psychrometrics', short: isTh ? 'ไซโครฯ' : 'Chart' },
+    { id: 'cooling', num: '02', label: isTh ? 'ภาระความเย็น' : 'Cooling Load', short: isTh ? 'ภาระฯ' : 'Load' },
+    { id: 'tables', num: '03', label: isTh ? 'ตารางเปิดค่า' : 'Data Tables', short: isTh ? 'ตาราง' : 'Tables' },
+    { id: 'refrig', num: '04', label: isTh ? 'ทำความเย็น / ACM' : 'Refrig & ACM', short: 'ACM' },
+  ];
 
   return (
     <header
-      className={`shrink-0 border-b px-3 py-2 transition-colors ${
+      className={`shrink-0 border-b px-3.5 transition-colors ${
         darkChrome
-          ? 'border-slate-800 bg-slate-900 text-slate-100'
-          : 'border-slate-200 bg-white text-slate-900'
+          ? 'border-[#262e2a] bg-[#161a18] text-[#f0eee9]'
+          : 'border-[#e3ded2] bg-[#fcfbf8] text-[#1c1917]'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Brand + Title */}
+      <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-1.5">
+        {/* Brand Identity — Minimal Architectural Mark */}
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#006B4E] text-white shadow-sm">
-            <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
-              <path d="M5 26H27V6" stroke="#A7F3D0" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M5 23C11 22 17 17 23 6" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-              <circle cx="17.5" cy="17" r="3" fill="#F97316" stroke="#FFFFFF" strokeWidth="1.2" />
+          <div
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+              darkChrome
+                ? 'border-[#2e9e79]/40 bg-[#0f4c3a]/40 text-[#5eead4]'
+                : 'border-[#0f4c3a]/20 bg-[#0f4c3a] text-[#fcfbf8]'
+            }`}
+          >
+            <svg viewBox="0 0 32 32" className="h-4.5 w-4.5" fill="none" aria-hidden="true">
+              <path d="M5 25H26V6" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M5 22C11.5 21 17 16.5 23 6.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              <circle cx="17.5" cy="16.5" r="2.8" fill="#E07A3C" stroke="#FCFBF8" strokeWidth="1.1" />
             </svg>
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
-              {t.appTitle}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-[14px] font-bold tracking-tight sm:text-[15px]">
+                {t.appTitle}
+              </h1>
+              <span
+                className={`hidden rounded px-1.5 py-0.5 font-mono-num text-[9.5px] font-semibold tracking-wider uppercase xl:inline-block ${
+                  darkChrome
+                    ? 'bg-[#222925] text-[#8da89c]'
+                    : 'bg-[#f1ede4] text-[#5e5952]'
+                }`}
+              >
+                HVAC LAB
+              </span>
+            </div>
             <p
-              className={`hidden truncate text-[11px] sm:block ${
-                darkChrome ? 'text-slate-400' : 'text-slate-500'
+              className={`hidden truncate text-[10.5px] sm:block ${
+                darkChrome ? 'text-[#8d9691]' : 'text-[#6b655c]'
               }`}
             >
               {t.appSubtitle}
@@ -110,72 +135,60 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         </div>
 
-        {/* 3-Module Midterm Workspace Switcher */}
-        <nav
-          aria-label="Workspace"
-          className={`inline-flex items-center rounded-xl p-0.5 text-xs font-semibold ${
-            darkChrome ? 'bg-slate-800' : 'bg-slate-100'
-          }`}
-        >
-          {(
-            [
-              {
-                id: 'psychro',
-                icon: Activity,
-                label: isTh ? 'ไซโครฯ (2–3)' : 'Psychro (2–3)',
-                short: isTh ? 'ไซโครฯ' : 'Psychro',
-              },
-              {
-                id: 'cooling',
-                icon: ThermometerSun,
-                label: isTh ? 'ภาระความเย็น (4–5)' : 'Cooling Load (4–5)',
-                short: isTh ? 'ภาระฯ' : 'Load',
-              },
-              {
-                id: 'tables',
-                icon: Search,
-                label: isTh ? 'ตารางเปิดค่า' : 'Tables',
-                short: isTh ? 'ตาราง' : 'Tables',
-              },
-              {
-                id: 'refrig',
-                icon: Snowflake,
-                label: isTh ? 'ทำความเย็น/ACM (6)' : 'Refrig / ACM (6)',
-                short: 'VCC/ACM',
-              },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
+        {/* Architectural Underline Workspace Navigation */}
+        <nav aria-label="Workspace" className="flex items-center gap-1 sm:gap-1.5">
+          {navItems.map((item) => {
             const active = workspace === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onWorkspaceChange(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-all ${
+                className={`relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
                   active
-                    ? 'bg-[#006B4E] text-white shadow-xs'
+                    ? darkChrome
+                      ? 'bg-[#212b26] text-[#6ee7b7]'
+                      : 'bg-[#edf4f0] text-[#0f4c3a]'
                     : darkChrome
-                      ? 'text-slate-300 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-[#9ca39f] hover:bg-[#1e2421] hover:text-[#f0eee9]'
+                      : 'text-[#5e5952] hover:bg-[#f2eee6] hover:text-[#1c1917]'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span
+                  className={`font-mono-num text-[10px] ${
+                    active
+                      ? darkChrome
+                        ? 'text-[#34d399]'
+                        : 'text-[#c2591a]'
+                      : 'opacity-45'
+                  }`}
+                >
+                  {item.num}
+                </span>
                 <span className="hidden sm:inline">{item.label}</span>
                 <span className="sm:hidden">{item.short}</span>
+                {active && (
+                  <span
+                    className={`absolute right-2.5 bottom-0 left-2.5 h-[2px] rounded-full ${
+                      darkChrome ? 'bg-[#34d399]' : 'bg-[#0f4c3a]'
+                    }`}
+                  />
+                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Controls */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {/* IP / SI Segmented Switch */}
+        {/* Right Controls — Clean Grouped Strip */}
+        <div className="flex flex-wrap items-center gap-1">
+          {/* IP / SI Unit Switch */}
           <div
             role="group"
             aria-label="Unit System"
-            className={`inline-flex rounded-lg p-0.5 text-xs font-semibold ${
-              darkChrome ? 'bg-slate-800' : 'bg-slate-100'
+            className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+              darkChrome
+                ? 'border-[#28302c] bg-[#101312]'
+                : 'border-[#e3ded2] bg-[#f4f1ea]'
             }`}
           >
             {(['IP', 'SI'] as const).map((u) => (
@@ -183,25 +196,27 @@ export const TopBar: React.FC<TopBarProps> = ({
                 key={u}
                 type="button"
                 onClick={() => onUnitChange(u)}
-                className={`rounded-md px-2.5 py-1 transition-all ${
+                className={`rounded-md px-2 py-0.5 font-mono-num transition-all ${
                   unit === u
-                    ? 'bg-[#006B4E] text-white shadow-xs'
+                    ? activePill
                     : darkChrome
-                      ? 'text-slate-300 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-[#9ca39f] hover:text-[#f0eee9]'
+                      : 'text-[#5e5952] hover:text-[#1c1917]'
                 }`}
               >
-                {t.units[u]}
+                {u}
               </button>
             ))}
           </div>
 
-          {/* TH / EN Language Toggle */}
+          {/* TH / EN Switch */}
           <div
             role="group"
             aria-label="Language"
-            className={`inline-flex rounded-lg p-0.5 text-xs font-semibold ${
-              darkChrome ? 'bg-slate-800' : 'bg-slate-100'
+            className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+              darkChrome
+                ? 'border-[#28302c] bg-[#101312]'
+                : 'border-[#e3ded2] bg-[#f4f1ea]'
             }`}
           >
             {(['th', 'en'] as const).map((l) => (
@@ -209,14 +224,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                 key={l}
                 type="button"
                 onClick={() => onLangChange(l)}
-                className={`rounded-md px-2 py-1 uppercase transition-all ${
+                className={`rounded-md px-1.5 py-0.5 font-mono-num uppercase transition-all ${
                   lang === l
                     ? darkChrome
-                      ? 'bg-slate-600 text-white'
-                      : 'bg-white text-slate-900 shadow-xs'
+                      ? 'bg-[#28312d] text-[#f0eee9]'
+                      : 'bg-[#fcfbf8] text-[#1c1917] shadow-2xs'
                     : darkChrome
-                      ? 'text-slate-400 hover:text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'text-[#8d9691] hover:text-[#f0eee9]'
+                      : 'text-[#6b655c] hover:text-[#1c1917]'
                 }`}
               >
                 {l}
@@ -224,133 +239,120 @@ export const TopBar: React.FC<TopBarProps> = ({
             ))}
           </div>
 
-          {/* Exam Utility: States Comparison Table (Psychro only) */}
-          {isPsychro && (
-            <button
-              type="button"
-              onClick={onToggleTable}
-              title={t.toolbar.statesTable}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
-                tableOpen
-                  ? 'border-[#006B4E] bg-[#006B4E] text-white'
-                  : iconBtnClass
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">{t.toolbar.statesTable}</span>
-            </button>
-          )}
+          <span
+            className={`mx-0.5 hidden h-4 w-px sm:inline-block ${
+              darkChrome ? 'bg-[#28302c]' : 'bg-[#e3ded2]'
+            }`}
+          />
 
-          {/* Exam Utility: Live Formula Cheat Sheet + Unit Converter (All Workspaces) */}
+          {/* Formulas & Unit Converter (All Workspaces) */}
           <button
             type="button"
             onClick={onOpenFormulas}
             title={t.toolbar.formulas}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${iconBtnClass}`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+              darkChrome
+                ? 'border-[#2e3934] bg-[#1d2421] text-[#d5ded9] hover:border-[#3c4d45] hover:text-white'
+                : 'border-[#ddd7c8] bg-[#f7f4ed] text-[#1c1917] hover:border-[#c9c1af] hover:bg-[#efeae0]'
+            }`}
           >
-            <BookMarked className="h-3.5 w-3.5 text-[#006B4E] dark:text-emerald-400" />
+            <BookMarked className="h-3.5 w-3.5 text-[#c2591a] dark:text-[#e58344]" />
             <span className="hidden md:inline">{t.toolbar.formulas}</span>
           </button>
 
-          {/* Exam Utility: Clear / New Problem (Psychro only) */}
+          {/* Psychro-Specific Tools */}
           {isPsychro && (
-            <button
-              type="button"
-              onClick={onNewProblem}
-              title={t.toolbar.newProblem}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${iconBtnClass}`}
-            >
-              <Eraser className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">{t.toolbar.newProblem}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onToggleGuide}
+                title={t.toolbar.guide}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  guideOpen
+                    ? 'bg-[#c2591a] text-white'
+                    : darkChrome
+                      ? 'bg-[#1d2b25] text-[#6ee7b7] hover:bg-[#24362e]'
+                      : 'bg-[#edf4f0] text-[#0f4c3a] hover:bg-[#dfece5]'
+                }`}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">{t.toolbar.guide}</span>
+                <span className="font-mono-num lg:hidden">0–8</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleTable}
+                title={t.toolbar.statesTable}
+                className={`inline-flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium transition-colors ${
+                  tableOpen ? activePill : ghostBtn
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onNewProblem}
+                title={t.toolbar.newProblem}
+                className={`inline-flex items-center rounded-lg p-1.5 text-xs transition-colors ${ghostBtn}`}
+              >
+                <Eraser className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onCopyShareLink}
+                title={t.toolbar.share}
+                className={`inline-flex items-center rounded-lg p-1.5 text-xs transition-colors ${
+                  copiedLink ? 'bg-[#edf4f0] text-[#0f4c3a]' : ghostBtn
+                }`}
+              >
+                {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={onExportPng}
+                title={t.toolbar.exportPng}
+                className={`inline-flex items-center rounded-lg p-1.5 text-xs transition-colors ${ghostBtn}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onTogglePanel}
+                title={panelOpen ? t.toolbar.hidePanel : t.toolbar.showPanel}
+                className={`hidden items-center rounded-lg p-1.5 text-xs transition-colors lg:inline-flex ${ghostBtn}`}
+              >
+                {panelOpen ? (
+                  <PanelRightClose className="h-3.5 w-3.5" />
+                ) : (
+                  <PanelRightOpen className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </>
           )}
 
-          {/* Guide Steps 0-8 Trigger (Psychro only) */}
-          {isPsychro && (
-            <button
-              type="button"
-              onClick={onToggleGuide}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                guideOpen
-                  ? 'bg-amber-500 text-white shadow-xs hover:bg-amber-600'
-                  : 'bg-emerald-50 text-[#006B4E] hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{t.toolbar.guide}</span>
-              <span className="md:hidden">0–8</span>
-            </button>
-          )}
-
-          {/* Copy Share Link (Psychro only) */}
-          {isPsychro && (
-            <button
-              type="button"
-              onClick={onCopyShareLink}
-              title={t.toolbar.share}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
-                copiedLink ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : iconBtnClass
-              }`}
-            >
-              {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
-              <span className="hidden 2xl:inline">
-                {copiedLink ? t.toolbar.copied : t.toolbar.share}
-              </span>
-            </button>
-          )}
-
-          {/* Export PNG (Psychro only) */}
-          {isPsychro && (
-            <button
-              type="button"
-              onClick={onExportPng}
-              title={t.toolbar.exportPng}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${iconBtnClass}`}
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden 2xl:inline">{t.toolbar.exportPng}</span>
-            </button>
-          )}
-
-          {/* Desktop Hide Panel Toggle (Psychro only) */}
-          {isPsychro && (
-            <button
-              type="button"
-              onClick={onTogglePanel}
-              title={panelOpen ? t.toolbar.hidePanel : t.toolbar.showPanel}
-              className={`hidden items-center rounded-lg border p-1.5 text-xs transition-colors lg:inline-flex ${iconBtnClass}`}
-            >
-              {panelOpen ? (
-                <PanelRightClose className="h-3.5 w-3.5" />
-              ) : (
-                <PanelRightOpen className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
-
-          {/* Fullscreen Toggle */}
+          {/* Fullscreen & Theme */}
           <button
             type="button"
             onClick={onToggleFullscreen}
             title={isFullscreen ? t.toolbar.exitFullscreen : t.toolbar.fullscreen}
-            className={`hidden items-center rounded-lg border p-1.5 text-xs transition-colors sm:inline-flex ${iconBtnClass}`}
+            className={`hidden items-center rounded-lg p-1.5 text-xs transition-colors sm:inline-flex ${ghostBtn}`}
           >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
 
-          {/* Light / Dark UI Chrome Toggle */}
           <button
             type="button"
             onClick={onToggleDarkChrome}
             title={darkChrome ? t.toolbar.lightChrome : t.toolbar.darkChrome}
-            className={`inline-flex items-center rounded-lg border p-1.5 text-xs transition-colors ${
+            className={`inline-flex items-center rounded-lg p-1.5 text-xs transition-colors ${
               darkChrome
-                ? 'border-slate-700 bg-slate-800 text-amber-300 hover:bg-slate-700'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                ? 'text-[#f0c674] hover:bg-[#222925]'
+                : ghostBtn
             }`}
           >
             {darkChrome ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}

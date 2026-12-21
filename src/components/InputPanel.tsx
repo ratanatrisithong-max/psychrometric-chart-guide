@@ -239,11 +239,11 @@ export const InputPanel: React.FC<InputPanelProps> = ({
               className={`rounded-xl border px-2.5 py-2 transition-all ${
                 isLocked
                   ? darkChrome
-                    ? 'border-emerald-500/80 bg-emerald-950/30 shadow-xs'
-                    : 'border-[#006B4E] bg-emerald-50/45 shadow-xs'
+                    ? 'border-[#2e9e79]/75 bg-[#192822] shadow-2xs'
+                    : 'border-[#0f4c3a] bg-[#edf4f0]/75 shadow-2xs'
                   : darkChrome
-                    ? 'border-slate-800 bg-slate-800/45 hover:border-slate-700'
-                    : 'border-slate-200 bg-white hover:border-slate-300'
+                    ? 'border-[#262e2a] bg-[#1a1f1d] hover:border-[#34403a]'
+                    : 'border-[#e3ded2] bg-[#fcfbf8] hover:border-[#cfc8b8]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -258,10 +258,10 @@ export const InputPanel: React.FC<InputPanelProps> = ({
                     }
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md transition-colors ${
                       isLocked
-                        ? 'bg-[#006B4E] text-white'
+                        ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
                         : darkChrome
-                          ? 'bg-slate-700/80 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
-                          : 'bg-slate-100 text-slate-400 hover:bg-slate-200 hover:text-slate-700'
+                          ? 'bg-[#252d29] text-[#8d9691] hover:bg-[#2e3833] hover:text-[#f0eee9]'
+                          : 'bg-[#f2eee6] text-[#8c857b] hover:bg-[#e5dfd2] hover:text-[#1c1917]'
                     }`}
                   >
                     {isLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
@@ -270,7 +270,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-semibold">{f.label}</span>
                       {isLocked ? (
-                        <span className="shrink-0 rounded bg-[#006B4E]/15 px-1.5 py-0.2 text-[9.5px] font-bold text-[#006B4E] dark:bg-emerald-500/20 dark:text-emerald-300">
+                        <span className="shrink-0 rounded bg-[#0f4c3a]/12 px-1.5 py-0.2 font-mono-num text-[9.5px] font-bold text-[#0f4c3a] dark:bg-[#2e9e79]/20 dark:text-[#6ee7b7]">
                           {isTh ? `ค่าที่ ${idx + 1}` : `In ${idx + 1}`}
                         </span>
                       ) : (

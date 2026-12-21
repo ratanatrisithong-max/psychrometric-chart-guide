@@ -2,8 +2,34 @@
 
 @layer base {
   :root {
-    --font-sans: 'Noto Sans Thai', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --font-sans: 'IBM Plex Sans Thai', 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Precision Drafting Studio Palette (Light) */
+    --studio-bg: #f4f1ea;
+    --studio-surface: #fcfbf8;
+    --studio-surface-subtle: #f5f2eb;
+    --studio-border: #e3ded2;
+    --studio-border-strong: #cfc8b8;
+    --studio-ink: #1c1917;
+    --studio-ink-muted: #5e5952;
+    --studio-pine: #0f4c3a;
+    --studio-pine-hover: #0a382b;
+    --studio-copper: #c2591a;
+  }
+
+  .dark {
+    /* Midnight Lab Instrument Palette (Dark) */
+    --studio-bg: #101312;
+    --studio-surface: #171b19;
+    --studio-surface-subtle: #1e2421;
+    --studio-border: #28302c;
+    --studio-border-strong: #37423c;
+    --studio-ink: #f0eee9;
+    --studio-ink-muted: #9ca39f;
+    --studio-pine: #2e9e79;
+    --studio-pine-hover: #3bb68d;
+    --studio-copper: #e58344;
   }
 
   html,
@@ -11,12 +37,72 @@
   #root {
     height: 100%;
     font-family: var(--font-sans);
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
   }
 }
 
 .font-mono-num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Architectural Drafting Backdrop */
+.studio-paper {
+  background-color: var(--studio-bg);
+  background-image: radial-gradient(rgba(28, 25, 23, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .studio-paper {
+  background-color: var(--studio-bg);
+  background-image: radial-gradient(rgba(240, 238, 233, 0.06) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Refined Drafting Studio Card */
+.studio-card {
+  background-color: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.04),
+    0 8px 24px -14px rgba(28, 25, 23, 0.09);
+}
+
+.dark .studio-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 26px -14px rgba(0, 0, 0, 0.5);
+}
+
+/* Recessed Instrument Inset Tray */
+.studio-tray {
+  background-color: var(--studio-surface-subtle);
+  border: 1px solid var(--studio-border);
+}
+
+/* Precision Input Field */
+.studio-input {
+  background-color: var(--studio-surface-subtle);
+  border: 1px solid var(--studio-border-strong);
+  color: var(--studio-ink);
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.studio-input:focus {
+  background-color: var(--studio-surface);
+  border-color: var(--studio-pine);
+  box-shadow: 0 0 0 2px rgba(15, 76, 58, 0.14);
+}
+
+.dark .studio-input:focus {
+  box-shadow: 0 0 0 2px rgba(46, 158, 121, 0.22);
 }
 
 /* Clean minimal scrollbars */
@@ -30,41 +116,46 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
+  background: rgba(94, 89, 82, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
+  background: rgba(94, 89, 82, 0.48);
 }
 
 /* Custom range slider styling */
 input[type='range'].psychro-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 6px;
+  height: 5px;
   border-radius: 9999px;
-  background: #cbd5e1;
+  background: #d9d3c6;
   outline: none;
 }
 
 .dark input[type='range'].psychro-slider {
-  background: #334155;
+  background: #2f3834;
 }
 
 input[type='range'].psychro-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
-  background: #006b4e;
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  background: #0f4c3a;
+  border: 2px solid #fcfbf8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.dark input[type='range'].psychro-slider::-webkit-slider-thumb {
+  background: #34d399;
+  border-color: #171b19;
 }
 
 input[type='range'].psychro-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }

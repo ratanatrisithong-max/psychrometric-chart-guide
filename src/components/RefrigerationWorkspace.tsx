@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { Gauge, Plane, Snowflake } from 'lucide-react';
 import {
   CompressorType,
   PLR_COEFFICIENTS,
@@ -105,14 +104,9 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     [qFull, qPart, ratedCop, plrA, plrB, plrC]
   );
 
-  const cardBg = darkChrome
-    ? 'border-slate-800 bg-slate-900 text-slate-100'
-    : 'border-slate-200 bg-white text-slate-900';
-  const inp = `w-24 rounded-md border px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none focus:border-[#006B4E] ${
-    darkChrome
-      ? 'border-slate-700 bg-slate-950 text-slate-100'
-      : 'border-slate-300 bg-white text-slate-900'
-  }`;
+  const cardBg = 'studio-card rounded-xl';
+  const inpBase = 'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
+  const inp = `w-24 ${inpBase}`;
 
   const numChange = (setter: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const n = parseFloat(e.target.value);
@@ -120,17 +114,38 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
   };
 
   return (
-    <div className="h-full overflow-y-auto p-3 sm:p-4">
+    <div className="h-full overflow-y-auto px-3.5 py-4 pb-10 sm:px-5 sm:py-5 sm:pb-12">
+      {/* Editorial Module Header */}
+      <div className="mx-auto mb-4 flex max-w-7xl flex-wrap items-end justify-between gap-2 border-b border-[#e3ded2] pb-3 dark:border-[#28302c]">
+        <div>
+          <div className="font-mono-num text-[10.5px] font-semibold tracking-widest text-[#c2591a] uppercase dark:text-[#e58344]">
+            MODULE 04 · THERMODYNAMIC CYCLES ({unit})
+          </div>
+          <h2 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">
+            {isTh
+              ? 'วัฏจักรทำความเย็น, Aircraft ACM และภาระบางส่วน (PLR)'
+              : 'Vapor Compression, Aircraft ACM & Part-Load Analysis'}
+          </h2>
+        </div>
+        <p className="text-xs text-[#6b655c] dark:text-[#8d9691]">
+          {isTh
+            ? 'รองรับ P-h Chart, Reversed Brayton (Ideal/Actual) และสมการกำลังไฟฟ้าที่ภาระบางส่วน'
+            : 'P-h VCC cycle, Reversed Brayton Air Cycle Machine, and quadratic chiller PLR'}
+        </p>
+      </div>
+
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
         {/* CARD 1: Vapor Compression Cycle (VCC) */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center gap-2">
-            <Snowflake className="h-4 w-4 text-sky-600" />
-            <h2 className="text-sm font-bold">
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
+            <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
+              01
+            </span>
+            <h3 className="text-sm font-bold">
               {isTh
-                ? '1. วัฏจักรอัดไอ (Vapor Compression Cycle — P-h Chart)'
-                : '1. Vapor Compression Cycle (P-h Analysis)'}
-            </h2>
+                ? 'วัฏจักรอัดไอ (Vapor Compression Cycle — P-h Chart)'
+                : 'Vapor Compression Cycle (P-h Analysis)'}
+            </h3>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -250,14 +265,16 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
         </section>
 
         {/* CARD 2: Aircraft Air Cycle Machine / Reversed Brayton Cycle (ACM) */}
-        <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>
-          <div className="mb-3 flex items-center gap-2">
-            <Plane className="h-4 w-4 text-[#006B4E]" />
-            <h2 className="text-sm font-bold">
+        <section className={`p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
+            <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
+              02
+            </span>
+            <h3 className="text-sm font-bold">
               {isTh
-                ? '2. วัฏจักรอากาศบนเครื่องบิน (Air Cycle Machine / Reversed Brayton)'
-                : '2. Aircraft Air Cycle Machine (Reversed Brayton)'}
-            </h2>
+                ? 'วัฏจักรอากาศบนเครื่องบิน (Air Cycle Machine / Reversed Brayton)'
+                : 'Aircraft Air Cycle Machine (Reversed Brayton)'}
+            </h3>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -295,7 +312,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-[#006B4E]/40 bg-emerald-50/75 p-3 font-mono-num text-xs dark:bg-emerald-950/35">
+          <div className="studio-tray mt-3.5 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 font-mono-num text-xs dark:border-l-[#34d399]">
             <div className="flex justify-between">
               <span className="opacity-75">r_p = P_h / P_l</span>
               <b>{acmResult.pressureRatio.toFixed(3)}</b>
@@ -356,20 +373,22 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
         </section>
 
         {/* CARD 3: Part-Load Performance (PLR) */}
-        <section className={`rounded-2xl border p-4 shadow-xs lg:col-span-2 ${cardBg}`}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <section className={`p-4 sm:p-5 lg:col-span-2 ${cardBg}`}>
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
             <div className="flex items-center gap-2">
-              <Gauge className="h-4 w-4 text-violet-600" />
-              <h2 className="text-sm font-bold">
+              <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
+                03
+              </span>
+              <h3 className="text-sm font-bold">
                 {isTh
-                  ? '3. สมรรถนะที่ภาระบางส่วน (Part-Load Ratio — PLR)'
-                  : '3. Compressor Part-Load Performance (PLR)'}
-              </h2>
+                  ? 'สมรรถนะที่ภาระบางส่วน (Part-Load Ratio — PLR)'
+                  : 'Compressor Part-Load Performance (PLR)'}
+              </h3>
             </div>
 
             <div
-              className={`inline-flex rounded-lg p-0.5 text-xs font-semibold ${
-                darkChrome ? 'bg-slate-800' : 'bg-slate-100'
+              className={`inline-flex rounded-lg border p-0.5 text-xs font-semibold ${
+                darkChrome ? 'border-[#28302c] bg-[#101312]' : 'border-[#e3ded2] bg-[#f4f1ea]'
               }`}
             >
               {(['reciprocating', 'hermetic', 'centrifugal'] as CompressorType[]).map((ct) => (
@@ -378,7 +397,9 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
                   type="button"
                   onClick={() => handleCompTypeChange(ct)}
                   className={`rounded-md px-2.5 py-1 capitalize ${
-                    compType === ct ? 'bg-[#006B4E] text-white' : 'opacity-70 hover:opacity-100'
+                    compType === ct
+                      ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                      : 'opacity-70 hover:opacity-100'
                   }`}
                 >
                   {ct}
@@ -390,52 +411,52 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
           <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Q̇_full (kW / TR)</label>
-              <input type="number" min={0} step={10} value={qFull} onChange={numChange(setQFull)} className={`${inp} w-full`} />
+              <input type="number" min={0} step={10} value={qFull} onChange={numChange(setQFull)} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Q̇_part (kW / TR)</label>
-              <input type="number" min={0} step={10} value={qPart} onChange={numChange(setQPart)} className={`${inp} w-full`} />
+              <input type="number" min={0} step={10} value={qPart} onChange={numChange(setQPart)} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Rated COP</label>
-              <input type="number" min={0.1} step={0.1} value={ratedCop} onChange={numChange(setRatedCop)} className={`${inp} w-full`} />
+              <input type="number" min={0.1} step={0.1} value={ratedCop} onChange={numChange(setRatedCop)} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff a</label>
-              <input type="number" step={0.01} value={plrA} onChange={numChange(setPlrA)} className={`${inp} w-full`} />
+              <input type="number" step={0.01} value={plrA} onChange={numChange(setPlrA)} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff b</label>
-              <input type="number" step={0.01} value={plrB} onChange={numChange(setPlrB)} className={`${inp} w-full`} />
+              <input type="number" step={0.01} value={plrB} onChange={numChange(setPlrB)} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff c</label>
-              <input type="number" step={0.01} value={plrC} onChange={numChange(setPlrC)} className={`${inp} w-full`} />
+              <input type="number" step={0.01} value={plrC} onChange={numChange(setPlrC)} className={`w-full ${inpBase}`} />
             </div>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-violet-500/35 bg-violet-50/75 p-3 font-mono-num text-xs sm:grid-cols-5 dark:bg-violet-950/35">
+          <div className="studio-tray mt-3.5 grid grid-cols-2 gap-3 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs sm:grid-cols-5">
             <div>
-              <div className="text-[10px] opacity-70">PLR = Q̇_l / Q̇_full</div>
+              <div className="text-[10px] opacity-65">PLR = Q̇_l / Q̇_full</div>
               <div className="text-sm font-bold">{plrResult.plr.toFixed(3)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">Ẇ_full = Q̇_full / COP</div>
+              <div className="text-[10px] opacity-65">Ẇ_full = Q̇_full / COP</div>
               <div className="text-sm font-bold">{plrResult.wFull.toFixed(2)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">a + b·PLR + c·PLR²</div>
+              <div className="text-[10px] opacity-65">a + b·PLR + c·PLR²</div>
               <div className="text-sm font-bold">{plrResult.powerFraction.toFixed(4)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">Ẇ_c (Part Load)</div>
-              <div className="text-sm font-bold text-violet-700 dark:text-violet-300">
+              <div className="text-[10px] opacity-65">Ẇ_c (Part Load)</div>
+              <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {plrResult.wPart.toFixed(2)}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-70">Part-Load COP</div>
-              <div className="text-sm font-bold text-[#006B4E] dark:text-emerald-300">
+              <div className="text-[10px] opacity-65">Part-Load COP</div>
+              <div className="text-sm font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                 {plrResult.copPart.toFixed(2)}
               </div>
             </div>
