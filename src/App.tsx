@@ -45,13 +45,47 @@ import {
 
 type SidebarTab = 'state' | 'process' | 'guide';
 
+const PSYCHRO_STORAGE_KEY = 'psychro_main_v1';
+
+interface SavedPsychroSnapshot {
+  unit: UnitSystem;
+  keys: [PropKey, PropKey];
+  val1: number;
+  val2: number;
+  airflow: number;
+  oaFraction: number;
+  processMode: ProcessMode;
+  airflowBasis: AirflowBasis;
+  designRscl: number;
+  designRlcl: number;
+  designSpecMode: 'by_supply_db' | 'by_airflow';
+  designSupplyDb: number;
+  designSupplyFlow: number;
+  designOaFlow: number;
+  designEnableReheat: boolean;
+  designCoilLeaveRh: number;
+  pinned: Array<{ id: string; label: string; color: string; dbC: number; w: number }>;
+}
+
+function loadSavedPsychro(): Partial<SavedPsychroSnapshot> {
+  try {
+    const raw = window.localStorage.getItem(PSYCHRO_STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as Partial<SavedPsychroSnapshot>;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
 export function App() {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  // Decode initial shareable URL params once on mount
+  // Decode initial shareable URL params once on mount (URL link takes precedence over localStorage Auto-Save)
   const initialUrl = useMemo(() => decodeStateFromSearch(window.location.search), []);
+  const hasUrlState = window.location.search.length > 1;
+  const savedMain = useMemo(() => (hasUrlState ? {} : loadSavedPsychro()), [hasUrlState]);
 
-  const initialUnit: UnitSystem = initialUrl.unit ?? 'IP';
+  const initialUnit: UnitSystem = initialUrl.unit ?? savedMain.unit ?? 'IP';
 
   const [unit, setUnit] = useState<UnitSystem>(initialUnit);
   const [lang, setLang] = useState<Language>(initialUrl.lang ?? 'th');
@@ -90,43 +124,76 @@ export function App() {
   // Active state: any 2 independent properties from {DB, WB, RH, W, DP, h, v}
   // activeKeys[0] is the most recently edited property; activeKeys[1] is the second locked property
   const [activeKeys, setActiveKeys] = useState<[PropKey, PropKey]>(
-    initialUrl.keys ?? ['DB', 'RH']
+    initialUrl.keys ?? savedMain.keys ?? ['DB', 'RH']
   );
-  const [val1, setVal1] = useState<number>(initialUrl.val1 ?? (initialUnit === 'SI' ? 25 : 75));
-  const [val2, setVal2] = useState<number>(initialUrl.val2 ?? 50);
+  const [val1, setVal1] = useState<number>(
+    initialUrl.val1 ?? savedMain.val1 ?? (initialUnit === 'SI' ? 25 : 75)
+  );
+  const [val2, setVal2] = useState<number>(initialUrl.val2 ?? savedMain.val2 ?? 50);
 
-  // Pinned points (starts clean & empty unless restored from a shared link)
+  // Pinned points (starts clean & empty unless restored from shared link or local Auto-Save)
   const initialPinned = useMemo<PinnedPoint[]>(() => {
     if (initialUrl.decodedPinned && initialUrl.decodedPinned.length > 0) {
       return initialUrl.decodedPinned;
     }
+    if (savedMain.pinned && savedMain.pinned.length > 0) {
+      return savedMain.pinned.map((p) => {
+        const db = initialUnit === 'IP' ? cToF(p.dbC) : p.dbC;
+        return {
+          id: p.id,
+          label: p.label,
+          color: p.color,
+          state: solvePsychroState('DB_W', db, p.w, initialUnit, STD_PRESSURE_KPA).state,
+        };
+      });
+    }
     return [];
-  }, [initialUrl.decodedPinned]);
+  }, [initialUrl.decodedPinned, savedMain.pinned, initialUnit]);
 
   const [pinnedPoints, setPinnedPoints] = useState<PinnedPoint[]>(initialPinned);
 
   // Process calculator state (auto-resolve R, S, OA IDs from initial pinned points on URL restore)
   const [processMode, setProcessMode] = useState<ProcessMode>(
-    initialUrl.processMode ?? 'two_point'
+    initialUrl.processMode ?? savedMain.processMode ?? 'two_point'
   );
-  const [airflowBasis, setAirflowBasis] = useState<AirflowBasis>('standard');
+  const [airflowBasis, setAirflowBasis] = useState<AirflowBasis>(
+    savedMain.airflowBasis ?? 'standard'
+  );
   const [airflow, setAirflow] = useState<number>(
-    initialUrl.airflow ?? (initialUnit === 'SI' ? 1000 : 2000)
+    initialUrl.airflow ?? savedMain.airflow ?? (initialUnit === 'SI' ? 1000 : 2000)
   );
-  const [oaFraction, setOaFraction] = useState<number>(initialUrl.oaFraction ?? 0.2);
+  const [oaFraction, setOaFraction] = useState<number>(
+    initialUrl.oaFraction ?? savedMain.oaFraction ?? 0.2
+  );
   const [mixInputMode, setMixInputMode] = useState<'flows' | 'fraction'>('flows');
   const [mixRaFlow, setMixRaFlow] = useState<number>(initialUnit === 'SI' ? 800 : 1600);
   const [mixOaFlow, setMixOaFlow] = useState<number>(initialUnit === 'SI' ? 200 : 400);
 
   // Room-Load Reverse Design inputs (02-03 Ch.2-3 & 04-05 Ch.4-5)
-  const [designRscl, setDesignRscl] = useState<number>(initialUnit === 'SI' ? 12000 : 40000);
-  const [designRlcl, setDesignRlcl] = useState<number>(initialUnit === 'SI' ? 3000 : 10000);
-  const [designSpecMode, setDesignSpecMode] = useState<'by_supply_db' | 'by_airflow'>('by_supply_db');
-  const [designSupplyDb, setDesignSupplyDb] = useState<number>(initialUnit === 'SI' ? 14 : 55);
-  const [designSupplyFlow, setDesignSupplyFlow] = useState<number>(initialUnit === 'SI' ? 1000 : 2000);
-  const [designOaFlow, setDesignOaFlow] = useState<number>(initialUnit === 'SI' ? 200 : 400);
-  const [designEnableReheat, setDesignEnableReheat] = useState<boolean>(false);
-  const [designCoilLeaveRh, setDesignCoilLeaveRh] = useState<number>(95);
+  const [designRscl, setDesignRscl] = useState<number>(
+    savedMain.designRscl ?? (initialUnit === 'SI' ? 12000 : 40000)
+  );
+  const [designRlcl, setDesignRlcl] = useState<number>(
+    savedMain.designRlcl ?? (initialUnit === 'SI' ? 3000 : 10000)
+  );
+  const [designSpecMode, setDesignSpecMode] = useState<'by_supply_db' | 'by_airflow'>(
+    savedMain.designSpecMode ?? 'by_supply_db'
+  );
+  const [designSupplyDb, setDesignSupplyDb] = useState<number>(
+    savedMain.designSupplyDb ?? (initialUnit === 'SI' ? 14 : 55)
+  );
+  const [designSupplyFlow, setDesignSupplyFlow] = useState<number>(
+    savedMain.designSupplyFlow ?? (initialUnit === 'SI' ? 1000 : 2000)
+  );
+  const [designOaFlow, setDesignOaFlow] = useState<number>(
+    savedMain.designOaFlow ?? (initialUnit === 'SI' ? 200 : 400)
+  );
+  const [designEnableReheat, setDesignEnableReheat] = useState<boolean>(
+    savedMain.designEnableReheat ?? false
+  );
+  const [designCoilLeaveRh, setDesignCoilLeaveRh] = useState<number>(
+    savedMain.designCoilLeaveRh ?? 95
+  );
 
   const [fromId, setFromId] = useState<string>(
     () => initialPinned.find((p) => p.label === 'S')?.id ?? initialPinned[1]?.id ?? ''
@@ -174,6 +241,58 @@ export function App() {
       // ignore storage errors
     }
   }, [fontPreset]);
+
+  // Silent Auto-Save for Psychrometry state & pinned points (protects against accidental F5 during exam)
+  useEffect(() => {
+    const snap: SavedPsychroSnapshot = {
+      unit,
+      keys: activeKeys,
+      val1,
+      val2,
+      airflow,
+      oaFraction,
+      processMode,
+      airflowBasis,
+      designRscl,
+      designRlcl,
+      designSpecMode,
+      designSupplyDb,
+      designSupplyFlow,
+      designOaFlow,
+      designEnableReheat,
+      designCoilLeaveRh,
+      pinned: pinnedPoints.map((pt) => ({
+        id: pt.id,
+        label: pt.label,
+        color: pt.color,
+        dbC: pt.state.dbC,
+        w: pt.state.w,
+      })),
+    };
+    try {
+      window.localStorage.setItem(PSYCHRO_STORAGE_KEY, JSON.stringify(snap));
+    } catch {
+      // ignore
+    }
+  }, [
+    unit,
+    activeKeys,
+    val1,
+    val2,
+    airflow,
+    oaFraction,
+    processMode,
+    airflowBasis,
+    designRscl,
+    designRlcl,
+    designSpecMode,
+    designSupplyDb,
+    designSupplyFlow,
+    designOaFlow,
+    designEnableReheat,
+    designCoilLeaveRh,
+    pinnedPoints,
+  ]);
 
   // Solve active thermodynamic state from ANY 2 independent properties
   const solveResult = useMemo(
@@ -783,12 +902,18 @@ export function App() {
     setGuideStep(null);
     setProcessMode('two_point');
     setActiveKeys(['DB', 'RH']);
+    setDesignEnableReheat(false);
     if (unit === 'IP') {
       setVal1(75);
       setVal2(50);
     } else {
       setVal1(25);
       setVal2(50);
+    }
+    try {
+      window.localStorage.removeItem(PSYCHRO_STORAGE_KEY);
+    } catch {
+      // ignore
     }
   };
 

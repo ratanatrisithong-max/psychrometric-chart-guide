@@ -8,6 +8,7 @@ import {
   computeUFactor,
 } from './coolingLoad';
 import { PLR_COEFFICIENTS, computeAcmCycle, computePartLoad, computeVcc } from './refrigeration';
+import { computeAircraftCabinAnalysis, computeIsaAtAltitudeMeters } from './aircraftAtmosphere';
 import {
   GLASS_CLF_WITH_SHADE,
   GLASS_CLTD_IP,
@@ -313,5 +314,33 @@ describe('01215464 Midterm Course Worked Examples Verification', () => {
     expect(reheat.coilLeaving!.w).toBeCloseTo(reheat.supply.w, 5);
     expect(reheat.coilLeaving!.db).toBeLessThan(reheat.supply.db);
     expect(reheat.reheatProcess!.qs).toBeGreaterThan(1000);
+  });
+
+  it('Ch.1 ISA Atmosphere, Cabin Pressurization ΔP & Slide 82 Aircraft Cabin Supply Air', () => {
+    // Sea-level ISA check
+    const sl = computeIsaAtAltitudeMeters(0);
+    expect(sl.tempC).toBeCloseTo(15, 1);
+    expect(sl.pressureKpa).toBeCloseTo(101.325, 2);
+
+    // 38,000 ft cruise, 8,000 ft cabin, Mach 0.82, 186 pax, 31.8 kW, ΔT=14 K (Slide 82)
+    const cab = computeAircraftCabinAnalysis({
+      cruiseAlt: 38000,
+      cabinAlt: 8000,
+      altUnit: 'ft',
+      mach: 0.82,
+      recoveryFactor: 0.89,
+      occupants: 186,
+      cabinSensibleKw: 31.8,
+      supplyDeltaTK: 14,
+    });
+    expect(cab.ambient.tempC).toBeCloseTo(-56.5, 0);
+    expect(cab.deltaPPsi).toBeCloseTo(7.91, 1);
+    expect(cab.meetsFaaCabinAlt).toBe(true);
+    expect(cab.recoveryTempC).toBeGreaterThan(-35);
+    expect(cab.recoveryTempC).toBeLessThan(-25);
+    // Slide 82: ṁ = 31.8 / (1.005 * 14) = 2.26 kg/s (~2.3), Min OA = 186*0.55 = 102.3 lb/min ≈ 0.77 kg/s
+    expect(cab.supplyMassFlowKgS).toBeCloseTo(2.26, 1);
+    expect(cab.minOaLbMin).toBeCloseTo(102.3, 1);
+    expect(cab.minOaKgS).toBeCloseTo(0.773, 2);
   });
 });

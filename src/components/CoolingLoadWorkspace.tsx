@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, Plane, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FileText, Plane, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import {
   WallLayer,
   computeCltdConduction,
@@ -24,6 +24,60 @@ interface CoolingLoadWorkspaceProps {
   }) => void;
 }
 
+const COOLING_STORAGE_KEY = 'psychro_cooling_v1';
+
+interface SavedCoolingSnapshot {
+  layers: WallLayer[];
+  surfaceType: 'opaque' | 'glass';
+  condU: number;
+  condArea: number;
+  cltdTable: number;
+  cltdLm: number;
+  colorK: number;
+  tRoom: number;
+  tOutMax: number;
+  dailyRange: number;
+  extraConduction: number;
+  winWidth: number;
+  winHeight: number;
+  winCount: number;
+  overhangDepth: number;
+  overhangGap: number;
+  slf: number;
+  sc: number;
+  shgfSun: number;
+  shgfShade: number;
+  solarClf: number;
+  peopleCount: number;
+  peopleShg: number;
+  peopleLhg: number;
+  peopleClf: number;
+  lightWatts: number;
+  lightFul: number;
+  lightFsa: number;
+  lightClf: number;
+  equipSens: number;
+  equipLat: number;
+  equipClf: number;
+  roomVol: number;
+  ach: number;
+  ventFlow: number;
+  deltaT: number;
+  deltaW: number;
+  fanPct: number;
+  supplyDeltaT: number;
+}
+
+function loadSavedCooling(): Partial<SavedCoolingSnapshot> {
+  try {
+    const raw = window.localStorage.getItem(COOLING_STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as Partial<SavedCoolingSnapshot>;
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
 export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   lang,
   unit,
@@ -40,28 +94,32 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   const uUnit = isSI ? 'W/m²·K' : 'Btu/h·ft²·°F';
   const rUnit = isSI ? 'm²·K/W' : 'h·ft²·°F/Btu';
 
+  const saved = useMemo(() => loadSavedCooling(), []);
+  const [showSteps, setShowSteps] = useState(false);
+
   // --- 1. Multi-Layer U-Factor Calculator ---
-  const [layers, setLayers] = useState<WallLayer[]>([
+  const defaultLayers: WallLayer[] = [
     { id: 'o', name: 'Outside Air Film', kind: 'direct_r', thickness: 0, conductivityOrH: 25, directR: 0.03 },
     { id: 'm1', name: 'Wall Layer 1', kind: 'solid', thickness: 0.1, conductivityOrH: 0.72, directR: 0 },
     { id: 'i', name: 'Inside Air Film', kind: 'direct_r', thickness: 0, conductivityOrH: 8.33, directR: 0.12 },
-  ]);
+  ];
+  const [layers, setLayers] = useState<WallLayer[]>(saved.layers ?? defaultLayers);
 
   const uResult = useMemo(() => computeUFactor(layers), [layers]);
 
   // --- 2. Conduction (CLTDc) & Partition ---
-  const [surfaceType, setSurfaceType] = useState<'opaque' | 'glass'>('opaque');
-  const [condU, setCondU] = useState<number>(3.03);
-  const [condArea, setCondArea] = useState<number>(24);
-  const [cltdTable, setCltdTable] = useState<number>(15);
-  const [cltdLm, setCltdLm] = useState<number>(0);
-  const [colorK, setColorK] = useState<number>(1.0);
-  const [tRoom, setTRoom] = useState<number>(isSI ? 25 : 75);
-  const [tOutMax, setTOutMax] = useState<number>(isSI ? 35 : 95);
-  const [dailyRange, setDailyRange] = useState<number>(isSI ? 8 : 16);
+  const [surfaceType, setSurfaceType] = useState<'opaque' | 'glass'>(saved.surfaceType ?? 'opaque');
+  const [condU, setCondU] = useState<number>(saved.condU ?? 3.03);
+  const [condArea, setCondArea] = useState<number>(saved.condArea ?? 24);
+  const [cltdTable, setCltdTable] = useState<number>(saved.cltdTable ?? 15);
+  const [cltdLm, setCltdLm] = useState<number>(saved.cltdLm ?? 0);
+  const [colorK, setColorK] = useState<number>(saved.colorK ?? 1.0);
+  const [tRoom, setTRoom] = useState<number>(saved.tRoom ?? (isSI ? 25 : 75));
+  const [tOutMax, setTOutMax] = useState<number>(saved.tOutMax ?? (isSI ? 35 : 95));
+  const [dailyRange, setDailyRange] = useState<number>(saved.dailyRange ?? (isSI ? 8 : 16));
 
   // Additional partition / glass / roof conduction items the user accumulates
-  const [extraConduction, setExtraConduction] = useState<number>(0);
+  const [extraConduction, setExtraConduction] = useState<number>(saved.extraConduction ?? 0);
 
   const cltdResult = useMemo(
     () =>
@@ -81,16 +139,16 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   );
 
   // --- 3. Solar Gain + Overhang Shading (SLF) ---
-  const [winWidth, setWinWidth] = useState<number>(3);
-  const [winHeight, setWinHeight] = useState<number>(2);
-  const [winCount, setWinCount] = useState<number>(1);
-  const [overhangDepth, setOverhangDepth] = useState<number>(0);
-  const [overhangGap, setOverhangGap] = useState<number>(0.3);
-  const [slf, setSlf] = useState<number>(1.2);
-  const [sc, setSc] = useState<number>(0.67);
-  const [shgfSun, setShgfSun] = useState<number>(isSI ? 716 : 216);
-  const [shgfShade, setShgfShade] = useState<number>(isSI ? 120 : 48);
-  const [solarClf, setSolarClf] = useState<number>(0.82);
+  const [winWidth, setWinWidth] = useState<number>(saved.winWidth ?? 3);
+  const [winHeight, setWinHeight] = useState<number>(saved.winHeight ?? 2);
+  const [winCount, setWinCount] = useState<number>(saved.winCount ?? 1);
+  const [overhangDepth, setOverhangDepth] = useState<number>(saved.overhangDepth ?? 0);
+  const [overhangGap, setOverhangGap] = useState<number>(saved.overhangGap ?? 0.3);
+  const [slf, setSlf] = useState<number>(saved.slf ?? 1.2);
+  const [sc, setSc] = useState<number>(saved.sc ?? 0.67);
+  const [shgfSun, setShgfSun] = useState<number>(saved.shgfSun ?? (isSI ? 716 : 216));
+  const [shgfShade, setShgfShade] = useState<number>(saved.shgfShade ?? (isSI ? 120 : 48));
+  const [solarClf, setSolarClf] = useState<number>(saved.solarClf ?? 0.82);
 
   const solarResult = useMemo(
     () =>
@@ -110,28 +168,166 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   );
 
   // --- 4. Internal, Infiltration, Ventilation & Rollup ---
-  const [peopleCount, setPeopleCount] = useState<number>(0);
-  const [peopleShg, setPeopleShg] = useState<number>(isSI ? 70 : 250);
-  const [peopleLhg, setPeopleLhg] = useState<number>(isSI ? 45 : 200);
-  const [peopleClf, setPeopleClf] = useState<number>(1.0);
+  const [peopleCount, setPeopleCount] = useState<number>(saved.peopleCount ?? 0);
+  const [peopleShg, setPeopleShg] = useState<number>(saved.peopleShg ?? (isSI ? 70 : 250));
+  const [peopleLhg, setPeopleLhg] = useState<number>(saved.peopleLhg ?? (isSI ? 45 : 200));
+  const [peopleClf, setPeopleClf] = useState<number>(saved.peopleClf ?? 1.0);
 
-  const [lightWatts, setLightWatts] = useState<number>(0);
-  const [lightFul, setLightFul] = useState<number>(1.0);
-  const [lightFsa, setLightFsa] = useState<number>(1.0);
-  const [lightClf, setLightClf] = useState<number>(1.0);
+  const [lightWatts, setLightWatts] = useState<number>(saved.lightWatts ?? 0);
+  const [lightFul, setLightFul] = useState<number>(saved.lightFul ?? 1.0);
+  const [lightFsa, setLightFsa] = useState<number>(saved.lightFsa ?? 1.0);
+  const [lightClf, setLightClf] = useState<number>(saved.lightClf ?? 1.0);
 
-  const [equipSens, setEquipSens] = useState<number>(0);
-  const [equipLat, setEquipLat] = useState<number>(0);
-  const [equipClf, setEquipClf] = useState<number>(1.0);
+  const [equipSens, setEquipSens] = useState<number>(saved.equipSens ?? 0);
+  const [equipLat, setEquipLat] = useState<number>(saved.equipLat ?? 0);
+  const [equipClf, setEquipClf] = useState<number>(saved.equipClf ?? 1.0);
 
-  const [roomVol, setRoomVol] = useState<number>(isSI ? 240 : 8000);
-  const [ach, setAch] = useState<number>(0);
-  const [ventFlow, setVentFlow] = useState<number>(0);
-  const [deltaT, setDeltaT] = useState<number>(isSI ? 10 : 18);
-  const [deltaW, setDeltaW] = useState<number>(0.01);
-  const [fanPct, setFanPct] = useState<number>(0);
-  const [supplyDeltaT, setSupplyDeltaT] = useState<number>(isSI ? 11 : 20);
+  const [roomVol, setRoomVol] = useState<number>(saved.roomVol ?? (isSI ? 240 : 8000));
+  const [ach, setAch] = useState<number>(saved.ach ?? 0);
+  const [ventFlow, setVentFlow] = useState<number>(saved.ventFlow ?? 0);
+  const [deltaT, setDeltaT] = useState<number>(saved.deltaT ?? (isSI ? 10 : 18));
+  const [deltaW, setDeltaW] = useState<number>(saved.deltaW ?? 0.01);
+  const [fanPct, setFanPct] = useState<number>(saved.fanPct ?? 0);
+  const [supplyDeltaT, setSupplyDeltaT] = useState<number>(saved.supplyDeltaT ?? (isSI ? 11 : 20));
   const [lastAppliedLabel, setLastAppliedLabel] = useState<string | null>(null);
+
+  // Silent Auto-Save to localStorage
+  useEffect(() => {
+    const snap: SavedCoolingSnapshot = {
+      layers,
+      surfaceType,
+      condU,
+      condArea,
+      cltdTable,
+      cltdLm,
+      colorK,
+      tRoom,
+      tOutMax,
+      dailyRange,
+      extraConduction,
+      winWidth,
+      winHeight,
+      winCount,
+      overhangDepth,
+      overhangGap,
+      slf,
+      sc,
+      shgfSun,
+      shgfShade,
+      solarClf,
+      peopleCount,
+      peopleShg,
+      peopleLhg,
+      peopleClf,
+      lightWatts,
+      lightFul,
+      lightFsa,
+      lightClf,
+      equipSens,
+      equipLat,
+      equipClf,
+      roomVol,
+      ach,
+      ventFlow,
+      deltaT,
+      deltaW,
+      fanPct,
+      supplyDeltaT,
+    };
+    try {
+      window.localStorage.setItem(COOLING_STORAGE_KEY, JSON.stringify(snap));
+    } catch {
+      // ignore
+    }
+  }, [
+    layers,
+    surfaceType,
+    condU,
+    condArea,
+    cltdTable,
+    cltdLm,
+    colorK,
+    tRoom,
+    tOutMax,
+    dailyRange,
+    extraConduction,
+    winWidth,
+    winHeight,
+    winCount,
+    overhangDepth,
+    overhangGap,
+    slf,
+    sc,
+    shgfSun,
+    shgfShade,
+    solarClf,
+    peopleCount,
+    peopleShg,
+    peopleLhg,
+    peopleClf,
+    lightWatts,
+    lightFul,
+    lightFsa,
+    lightClf,
+    equipSens,
+    equipLat,
+    equipClf,
+    roomVol,
+    ach,
+    ventFlow,
+    deltaT,
+    deltaW,
+    fanPct,
+    supplyDeltaT,
+  ]);
+
+  const handleResetAll = () => {
+    setLayers(defaultLayers);
+    setSurfaceType('opaque');
+    setCondU(3.03);
+    setCondArea(24);
+    setCltdTable(15);
+    setCltdLm(0);
+    setColorK(1.0);
+    setTRoom(isSI ? 25 : 75);
+    setTOutMax(isSI ? 35 : 95);
+    setDailyRange(isSI ? 8 : 16);
+    setExtraConduction(0);
+    setWinWidth(3);
+    setWinHeight(2);
+    setWinCount(1);
+    setOverhangDepth(0);
+    setOverhangGap(0.3);
+    setSlf(1.2);
+    setSc(0.67);
+    setShgfSun(isSI ? 716 : 216);
+    setShgfShade(isSI ? 120 : 48);
+    setSolarClf(0.82);
+    setPeopleCount(0);
+    setPeopleShg(isSI ? 70 : 250);
+    setPeopleLhg(isSI ? 45 : 200);
+    setPeopleClf(1.0);
+    setLightWatts(0);
+    setLightFul(1.0);
+    setLightFsa(1.0);
+    setLightClf(1.0);
+    setEquipSens(0);
+    setEquipLat(0);
+    setEquipClf(1.0);
+    setRoomVol(isSI ? 240 : 8000);
+    setAch(0);
+    setVentFlow(0);
+    setDeltaT(isSI ? 10 : 18);
+    setDeltaW(0.01);
+    setFanPct(0);
+    setSupplyDeltaT(isSI ? 11 : 20);
+    setLastAppliedLabel(null);
+    try {
+      window.localStorage.removeItem(COOLING_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
   // Apply 1-click values transferred from Reference Tables tab
   useEffect(() => {
@@ -226,12 +422,105 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             {isTh ? 'คำนวณภาระการทำความเย็น (Cooling Load Worksheet)' : 'Cooling Load Calculation Worksheet'}
           </h2>
         </div>
-        <p className="text-xs text-[#6b655c] dark:text-[#8d9691]">
-          {isTh
-            ? 'ไล่กรอกจาก 01 → 04 ระบบสรุปยอด RSCL / RLCL / CTCL และส่งต่อไปพล็อตบนแผนภูมิได้ทันที'
-            : 'Complete cards 01 → 04 to compute RSCL, RLCL, CTCL & transfer directly to Psychrometrics'}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSteps((s) => !s)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              showSteps
+                ? 'border-[#0f4c3a] bg-[#0f4c3a] text-[#fcfbf8] dark:border-[#2e9e79] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                : 'border-[#d6cfc0] bg-[#fcfbf8] text-[#1c1917] hover:bg-[#efeae0] dark:border-[#2e3833] dark:bg-[#171b19] dark:text-[#e6e4dd]'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>{isTh ? 'แสดงวิธีทำพร้อมแทนค่า' : 'Step-by-Step Solution'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleResetAll}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#d6cfc0] bg-[#fcfbf8] px-2.5 py-1.5 text-xs font-semibold text-[#5e5952] hover:bg-[#efeae0] hover:text-[#1c1917] dark:border-[#2e3833] dark:bg-[#171b19] dark:text-[#9ca39f]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>{isTh ? 'รีเซ็ตค่า' : 'Reset'}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Collapsible Step-by-Step Substitution Panel */}
+      {showSteps && (
+        <section className={`mx-auto mb-4 max-w-7xl p-4 sm:p-5 ${cardBg}`}>
+          <div className="mb-3 flex items-center justify-between border-b border-[#ece7dc] pb-2 dark:border-[#252d29]">
+            <h3 className="text-xs font-bold tracking-wide text-[#0f4c3a] uppercase dark:text-[#6ee7b7]">
+              {isTh
+                ? 'วิธีทำทีละขั้นตอนพร้อมแทนค่าตัวเลขจริง (บท 4–5)'
+                : 'Live Step-by-Step Equation Substitution (Ch. 4–5)'}
+            </h3>
+            <span className="font-mono-num text-[10px] opacity-65">Auto-updated</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 font-mono-num text-[11px] leading-relaxed lg:grid-cols-2">
+            <div className="studio-tray rounded-lg p-3">
+              <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
+                01. R_total &amp; U-Factor
+              </div>
+              <div>
+                R_T = {uResult.layerRs.map((r) => r.toFixed(3)).join(' + ')} = <b>{uResult.totalR.toFixed(4)} {rUnit}</b>
+              </div>
+              <div>
+                U = 1 / R_T = 1 / {uResult.totalR.toFixed(4)} = <b>{uResult.uFactor.toFixed(3)} {uUnit}</b>
+              </div>
+            </div>
+
+            <div className="studio-tray rounded-lg p-3">
+              <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
+                02. Conduction ({surfaceType === 'opaque' ? 'Wall / Roof' : 'Glass'})
+              </div>
+              <div>
+                t_m = t_o − DR/2 = {tOutMax} − {dailyRange}/2 = <b>{cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}</b>
+              </div>
+              <div>
+                CLTD_cor = {surfaceType === 'opaque' ? `(${cltdTable} + (${cltdLm}))×${colorK}` : `${cltdTable}`} + ({isSI ? '25.5' : '78'} − {tRoom}) + ({cltdResult.meanOutdoorTemp.toFixed(1)} − {isSI ? '29.4' : '85'}) = <b>{cltdResult.cltdCorrected.toFixed(2)} {isSI ? 'K' : '°F'}</b>
+              </div>
+              <div>
+                Q_cond = U·A·CLTD_c = {condU} × {condArea} × {cltdResult.cltdCorrected.toFixed(2)} = <b>{Math.round(cltdResult.load).toLocaleString()} {powerUnit}</b>
+                {extraConduction > 0 && ` (+ ${extraConduction.toLocaleString()} extra)`}
+              </div>
+            </div>
+
+            <div className="studio-tray rounded-lg p-3">
+              <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
+                03. Solar Gain &amp; Overhang Shading
+              </div>
+              <div>
+                Shadow S = P × SLF = {overhangDepth} × {slf} = <b>{solarResult.shadowDrop.toFixed(2)}</b> | Sunlit A = <b>{solarResult.sunlitArea.toFixed(2)} {areaUnit}</b>, Shaded A = <b>{solarResult.shadedArea.toFixed(2)} {areaUnit}</b>
+              </div>
+              <div>
+                Q_sun = {solarResult.sunlitArea.toFixed(2)} × {sc} × {shgfSun} × {solarClf} = <b>{Math.round(solarResult.qSunlit).toLocaleString()} {powerUnit}</b>
+              </div>
+              <div>
+                Q_shade = {solarResult.shadedArea.toFixed(2)} × {sc} × {shgfShade} × {solarClf} = <b>{Math.round(solarResult.qShaded).toLocaleString()} {powerUnit}</b> → Q_solar = <b>{Math.round(solarResult.qTotal).toLocaleString()} {powerUnit}</b>
+              </div>
+            </div>
+
+            <div className="studio-tray rounded-lg p-3">
+              <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
+                04. Internal, Ventilation &amp; Coil Rollup
+              </div>
+              <div>
+                People: Q_s = {peopleCount}×{peopleShg}×{peopleClf} = <b>{Math.round(rollup.peopleSensible).toLocaleString()}</b> | Q_l = {peopleCount}×{peopleLhg} = <b>{Math.round(rollup.peopleLatent).toLocaleString()} {powerUnit}</b>
+              </div>
+              <div>
+                Lights = {isSI ? '' : '3.41×'}{lightWatts}×{lightFul}×{lightFsa}×{lightClf} = <b>{Math.round(rollup.lightingSensible).toLocaleString()}</b> | Equip S/L = <b>{Math.round(rollup.equipSensible).toLocaleString()}/{Math.round(rollup.equipLatent).toLocaleString()}</b>
+              </div>
+              <div>
+                Vent OA: Q_s = {isSI ? '1.23' : '1.10'}×{ventFlow}×{deltaT} = <b>{Math.round(rollup.ventSensible).toLocaleString()}</b> | Q_l = {isSI ? '3010' : '4840'}×{ventFlow}×{deltaW} = <b>{Math.round(rollup.ventLatent).toLocaleString()} {powerUnit}</b>
+              </div>
+              <div>
+                RSCL = <b>{Math.round(rollup.roomSensible).toLocaleString()}</b> | Fan ({fanPct}%) = <b>{Math.round(rollup.fanHeat).toLocaleString()}</b> | CTCL = <b>{Math.round(rollup.coilTotal).toLocaleString()} {powerUnit} ({rollup.tons.toFixed(2)} TR)</b>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {lastAppliedLabel && (
         <div className="mx-auto mb-3.5 flex max-w-7xl items-center justify-between gap-2 rounded-xl border border-[#0f4c3a]/30 bg-[#edf4f0] px-3.5 py-2 text-xs font-semibold text-[#0f4c3a] dark:border-[#2e9e79]/40 dark:bg-[#192822] dark:text-[#86efac]">
