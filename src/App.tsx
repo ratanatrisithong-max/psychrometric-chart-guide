@@ -125,6 +125,8 @@ export function App() {
   const [designSupplyDb, setDesignSupplyDb] = useState<number>(initialUnit === 'SI' ? 14 : 55);
   const [designSupplyFlow, setDesignSupplyFlow] = useState<number>(initialUnit === 'SI' ? 1000 : 2000);
   const [designOaFlow, setDesignOaFlow] = useState<number>(initialUnit === 'SI' ? 200 : 400);
+  const [designEnableReheat, setDesignEnableReheat] = useState<boolean>(false);
+  const [designCoilLeaveRh, setDesignCoilLeaveRh] = useState<number>(95);
 
   const [fromId, setFromId] = useState<string>(
     () => initialPinned.find((p) => p.label === 'S')?.id ?? initialPinned[1]?.id ?? ''
@@ -277,6 +279,8 @@ export function App() {
       outdoor: pOa?.state ?? null,
       oaFlow: designOaFlow,
       basis: airflowBasis,
+      enableReheat: designEnableReheat,
+      coilLeaveRh: designCoilLeaveRh,
     });
   }, [
     roomId,
@@ -290,6 +294,8 @@ export function App() {
     designSupplyFlow,
     designOaFlow,
     airflowBasis,
+    designEnableReheat,
+    designCoilLeaveRh,
   ]);
 
   // Build process canvas overlay segments + protractor vector
@@ -329,7 +335,7 @@ export function App() {
         });
       }
 
-      // Coil line M -> S (or R -> S)
+      // Coil line M -> C (if reheat) or M -> S
       segments.push({
         from: designResult.coilProcess.from,
         to: designResult.coilProcess.to,
@@ -341,10 +347,26 @@ export function App() {
             : undefined,
       });
 
+      // Reheat horizontal line C -> S (if reheat active)
+      if (designResult.coilLeaving && designResult.reheatProcess) {
+        derivedMarkers.push({
+          label: 'C',
+          color: '#0284C7',
+          state: designResult.coilLeaving,
+        });
+        segments.push({
+          from: designResult.coilLeaving,
+          to: designResult.supply,
+          color: '#C2591A',
+          showArrow: true,
+          label: 'Reheat',
+        });
+      }
+
       // Coil extension to EST / ADP
       if (designResult.coilProcess.adp) {
         segments.push({
-          from: designResult.supply,
+          from: designResult.coilLeaving ?? designResult.supply,
           to: designResult.coilProcess.adp,
           color: '#0284C7',
           dashed: true,
@@ -869,6 +891,8 @@ export function App() {
             designSupplyDb={designSupplyDb}
             designSupplyFlow={designSupplyFlow}
             designOaFlow={designOaFlow}
+            designEnableReheat={designEnableReheat}
+            designCoilLeaveRh={designCoilLeaveRh}
             twoPointMetrics={twoPointMetrics}
             mixingResult={mixingResult}
             coilMetrics={coilMetrics}
@@ -901,6 +925,8 @@ export function App() {
             onDesignSupplyDbChange={setDesignSupplyDb}
             onDesignSupplyFlowChange={setDesignSupplyFlow}
             onDesignOaFlowChange={setDesignOaFlow}
+            onDesignEnableReheatChange={setDesignEnableReheat}
+            onDesignCoilLeaveRhChange={setDesignCoilLeaveRh}
           />
         )}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { solvePsychroState } from './psychrometrics';
-import { computeTwoPointProcess, solveRoomLoadDesign } from './processes';
+import { computeCoilSystem, computeTwoPointProcess, solveRoomLoadDesign } from './processes';
 import {
   computeCltdConduction,
   computeRoomCoilRollup,
@@ -255,5 +255,63 @@ describe('01215464 Midterm Course Worked Examples Verification', () => {
     expect(GLASS_CLTD_IP[12]).toBe(12);
     expect(SHGF_IP['40°N']['SE/SW'][7]).toBe(196);
     expect(OVERHANG_TABLE_611['32°N']['W']['3 pm']).toBe(0.97);
+  });
+
+  it('Ch.2-3 Review Questions Q1, Q2, Q3 & Optional Reheat Coil (M -> C -> S -> R)', () => {
+    // Q1: 75°F/50% RH, RSCL 112k, RLCL 21k, 5000 CFM -> Supply DB ≈ 54.6°F, WB ≈ 53.2°F
+    const roomQ1 = solvePsychroState('DB_RH', 75, 50, 'IP').state;
+    const q1 = solveRoomLoadDesign({
+      room: roomQ1,
+      rscl: 112000,
+      rlcl: 21000,
+      specMode: 'by_airflow',
+      supplyAirflow: 5000,
+      basis: 'standard',
+    });
+    expect(q1.supply.db).toBeCloseTo(54.6, 0);
+    expect(q1.supply.wb).toBeCloseTo(53.2, 0);
+
+    // Q2: 77°F/50% RH, RSCL 20k, RLCL 9k, Supply DB 58°F -> CFM ≈ 957, WB ≈ 54.1°F
+    const roomQ2 = solvePsychroState('DB_RH', 77, 50, 'IP').state;
+    const q2 = solveRoomLoadDesign({
+      room: roomQ2,
+      rscl: 20000,
+      rlcl: 9000,
+      specMode: 'by_supply_db',
+      supplyDb: 58,
+      basis: 'standard',
+    });
+    expect(q2.supplyAirflow).toBeCloseTo(957, -1);
+    expect(q2.supply.wb).toBeGreaterThan(52);
+    expect(q2.supply.wb).toBeLessThan(56);
+
+    // Q3: 4000 CFM @ 55°F DB / 53°F WB to 75°F / 55% RH; OA 95°F / 74°F WB @ 1000 CFM (25%)
+    const roomQ3 = solvePsychroState('DB_RH', 75, 55, 'IP').state;
+    const supplyQ3 = solvePsychroState('DB_WB', 55, 53, 'IP').state;
+    const oaQ3 = solvePsychroState('DB_WB', 95, 74, 'IP').state;
+    const q3 = computeCoilSystem(roomQ3, supplyQ3, 4000, oaQ3, 1000 / 4000, 'standard');
+    expect(q3.roomProcess.qs).toBeCloseTo(88000, -2);
+    expect(q3.mixedState!.db).toBeCloseTo(80, 0);
+    expect(q3.coilProcess.contactFactor).toBeGreaterThan(0.7);
+    expect(q3.coilProcess.contactFactor).toBeLessThan(0.95);
+
+    // Reheat Coil: high latent load -> cool to 95% RH (C) then sensible reheat C -> S
+    const reheat = solveRoomLoadDesign({
+      room: roomQ2,
+      rscl: 20000,
+      rlcl: 9000,
+      specMode: 'by_supply_db',
+      supplyDb: 58,
+      outdoor: oaQ3,
+      oaFlow: 200,
+      basis: 'standard',
+      enableReheat: true,
+      coilLeaveRh: 95,
+    });
+    expect(reheat.coilLeaving).not.toBeNull();
+    expect(reheat.reheatProcess).not.toBeNull();
+    expect(reheat.coilLeaving!.w).toBeCloseTo(reheat.supply.w, 5);
+    expect(reheat.coilLeaving!.db).toBeLessThan(reheat.supply.db);
+    expect(reheat.reheatProcess!.qs).toBeGreaterThan(1000);
   });
 });

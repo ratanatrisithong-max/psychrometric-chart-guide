@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ArrowRight, Pin, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Flame, Pin, Trash2 } from 'lucide-react';
 import {
   AirflowBasis,
   CoilSystemMetrics,
@@ -11,6 +11,7 @@ import {
 import { PsychroState, UnitSystem } from '../lib/psychrometrics';
 import { PinnedPoint } from '../lib/urlState';
 import { Language, Translations } from '../i18n/types';
+import { AhuSchematicCard } from './AhuSchematicCard';
 
 interface ProcessPanelProps {
   t: Translations;
@@ -39,6 +40,8 @@ interface ProcessPanelProps {
   designSupplyDb: number;
   designSupplyFlow: number;
   designOaFlow: number;
+  designEnableReheat: boolean;
+  designCoilLeaveRh: number;
   twoPointMetrics: TwoPointProcessMetrics | null;
   mixingResult: MixingResult | null;
   coilMetrics: CoilSystemMetrics | null;
@@ -66,6 +69,8 @@ interface ProcessPanelProps {
   onDesignSupplyDbChange: (v: number) => void;
   onDesignSupplyFlowChange: (v: number) => void;
   onDesignOaFlowChange: (v: number) => void;
+  onDesignEnableReheatChange: (v: boolean) => void;
+  onDesignCoilLeaveRhChange: (v: number) => void;
 }
 
 function fmtPower(val: number, unit: UnitSystem): string {
@@ -100,6 +105,8 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
   designSupplyDb,
   designSupplyFlow,
   designOaFlow,
+  designEnableReheat,
+  designCoilLeaveRh,
   twoPointMetrics,
   mixingResult,
   coilMetrics,
@@ -127,6 +134,8 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
   onDesignSupplyDbChange,
   onDesignSupplyFlowChange,
   onDesignOaFlowChange,
+  onDesignEnableReheatChange,
+  onDesignCoilLeaveRhChange,
 }) => {
   const isTh = lang === 'th';
   const cardClass = darkChrome
@@ -562,6 +571,44 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Optional Reheat Coil Toggle (M -> C -> S -> R) */}
+            <div className="space-y-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700/70">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Flame className="h-3.5 w-3.5 text-[#c2591a]" />
+                  <span>{isTh ? 'เพิ่ม Reheat Coil (คอยล์เย็น → อุ่นซ้ำ C→S)' : 'Enable Reheat Coil (C → S)'}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={designEnableReheat}
+                  onChange={(e) => onDesignEnableReheatChange(e.target.checked)}
+                  className="h-4 w-4 accent-[#c2591a]"
+                />
+              </label>
+              {designEnableReheat && (
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] opacity-80">
+                    {isTh ? 'RH ออกจากคอยล์เย็น (จุด C)' : 'Coil Leaving RH (State C)'}
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={80}
+                      max={100}
+                      step={1}
+                      value={designCoilLeaveRh}
+                      onChange={(e) => {
+                        const n = parseFloat(e.target.value);
+                        if (!Number.isNaN(n)) onDesignCoilLeaveRhChange(Math.max(80, Math.min(100, n)));
+                      }}
+                      className={inputClass}
+                    />
+                    <span className="w-10 text-[11px] opacity-70">% RH</span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         ) : pinnedPoints.length < 2 ? (
           <p className="text-xs opacity-70">{t.processPanel.needTwoPoints}</p>
@@ -788,11 +835,33 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                   </div>
                 </div>
                 {processMode === 'coil' && oaId && (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium">
+                        {isTh ? 'ปริมาณ OA โดยตรง' : 'Direct OA Flow'}
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={Math.max(airflow, 1)}
+                          step={unit === 'IP' ? 100 : 20}
+                          value={Math.round(airflow * oaFraction)}
+                          onChange={(e) => {
+                            const n = parseFloat(e.target.value);
+                            if (!Number.isNaN(n) && n >= 0 && airflow > 0) {
+                              onOaFractionChange(Math.min(1, n / airflow));
+                            }
+                          }}
+                          className={inputClass}
+                        />
+                        <span className="w-9 text-[11px] opacity-70">{flowUnit}</span>
+                      </div>
+                    </div>
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium">{t.processPanel.oaFractionLabel}</span>
-                      <span className="font-mono-num font-bold text-[#006B4E] dark:text-emerald-400">
-                        {Math.round(oaFraction * 100)}%
+                      <span className="font-mono-num font-bold text-[#0f4c3a] dark:text-emerald-400">
+                        {(oaFraction * 100).toFixed(1)}%
                       </span>
                     </div>
                     <input
@@ -859,6 +928,19 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
 
       {processMode === 'coil' && coilMetrics && (
         <div className="space-y-2.5">
+          <AhuSchematicCard
+            lang={lang}
+            unit={unit}
+            darkChrome={darkChrome}
+            room={coilMetrics.roomProcess.to}
+            supply={coilMetrics.roomProcess.from}
+            outdoor={coilMetrics.oaProcess?.to ?? null}
+            mixed={coilMetrics.mixedState}
+            totalFlow={airflow}
+            oaFlow={coilMetrics.oaProcess ? airflow * oaFraction : 0}
+            roomProcess={coilMetrics.roomProcess}
+            coilProcess={coilMetrics.coilProcess}
+          />
           {coilMetrics.mixedState && (
             <div className="rounded-xl border border-violet-500/40 bg-violet-50/70 p-2.5 dark:bg-violet-950/35">
               <div className="mb-1 text-xs font-bold text-violet-700 dark:text-violet-300">
@@ -886,6 +968,21 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
 
       {processMode === 'design' && designResult && (
         <div className="space-y-2.5">
+          <AhuSchematicCard
+            lang={lang}
+            unit={unit}
+            darkChrome={darkChrome}
+            room={designResult.room}
+            supply={designResult.supply}
+            outdoor={designResult.outdoor}
+            mixed={designResult.mixed}
+            coilLeaving={designResult.coilLeaving}
+            totalFlow={designResult.supplyAirflow}
+            oaFlow={designResult.oaFlow}
+            roomProcess={designResult.roomProcess}
+            coilProcess={designResult.coilProcess}
+            reheatProcess={designResult.reheatProcess}
+          />
           {designResult.warning && (
             <div className="flex items-start gap-1.5 rounded-lg border border-amber-400/60 bg-amber-50 p-2 text-[11px] text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
@@ -969,7 +1066,47 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
 
           {designResult.oaProcess &&
             renderLoadSummary(t.processPanel.metrics.oaLoad, designResult.oaProcess)}
-          {renderLoadSummary(t.processPanel.metrics.coilLoad, designResult.coilProcess, true)}
+          {renderLoadSummary(
+            designResult.coilLeaving
+              ? isTh
+                ? 'ภาระคอยล์เย็น (M → C)'
+                : 'Cooling Coil Load (M → C)'
+              : t.processPanel.metrics.coilLoad,
+            designResult.coilProcess,
+            true
+          )}
+
+          {designResult.coilLeaving && designResult.reheatProcess && (
+            <div className="rounded-xl border border-[#c2591a]/45 bg-[#f8ede5]/70 p-2.5 dark:bg-[#2c1d15]/60">
+              <div className="mb-1 flex items-center justify-between text-xs font-bold text-[#c2591a] dark:text-[#f09a60]">
+                <span>{isTh ? 'ภาระคอยล์อุ่นซ้ำ Reheat (C → S)' : 'Reheat Coil Load (C → S)'}</span>
+                <button
+                  type="button"
+                  onClick={() => onPinCustomState('C', '#0284C7', designResult.coilLeaving!)}
+                  className="rounded bg-[#c2591a] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:opacity-90"
+                >
+                  + Pin C
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1 font-mono-num text-[11px]">
+                <span>
+                  DB_C: <b>{designResult.coilLeaving.db.toFixed(1)}{unitT}</b>
+                </span>
+                <span>
+                  RH_C: <b>{designResult.coilLeaving.rh.toFixed(0)}%</b>
+                </span>
+                <span>
+                  ΔT Reheat: <b>+{(designResult.supply.db - designResult.coilLeaving.db).toFixed(1)}{unitT}</b>
+                </span>
+                <span>
+                  Q_reheat:{' '}
+                  <b className="text-[#c2591a] dark:text-[#f09a60]">
+                    {fmtPower(Math.abs(designResult.reheatProcess.qs), unit)}
+                  </b>
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

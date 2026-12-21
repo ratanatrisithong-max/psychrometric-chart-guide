@@ -12,6 +12,7 @@ import {
   enthalpy,
   fToC,
   satHumidityRatio,
+  solveFromAnyPair,
   solveFromHW,
 } from './psychrometrics';
 
@@ -75,11 +76,16 @@ export interface RoomLoadDesignInput {
   outdoor?: PsychroState | null;
   oaFlow?: number;
   basis?: AirflowBasis;
+  /** Optional Reheat Coil: cool & dehumidify to state C (same W as S, at coilLeaveRh %) then reheat C -> S */
+  enableReheat?: boolean;
+  coilLeaveRh?: number; // e.g. 95 or 100 (%)
 }
 
 export interface RoomLoadDesignResult {
   room: PsychroState;
   supply: PsychroState;
+  /** Intermediate state C leaving cooling coil before reheat (null if reheat disabled) */
+  coilLeaving: PsychroState | null;
   mixed: PsychroState | null;
   outdoor: PsychroState | null;
   rscl: number; // Btu/hr in IP, W in SI
@@ -93,6 +99,7 @@ export interface RoomLoadDesignResult {
   roomProcess: TwoPointProcessMetrics;
   oaProcess: TwoPointProcessMetrics | null;
   coilProcess: TwoPointProcessMetrics;
+  reheatProcess: TwoPointProcessMetrics | null;
   warning: string | null;
 }
 
@@ -457,15 +464,32 @@ export function solveRoomLoadDesign(input: RoomLoadDesignInput): RoomLoadDesignR
 
   let mixed: PsychroState | null = null;
   let oaProcess: TwoPointProcessMetrics | null = null;
-  let coilProcess: TwoPointProcessMetrics;
 
   if (outdoor && oaFlow > 0 && supplyAirflow > 0) {
     const mix = computeAdiabaticMixing(room, outdoor, oaFraction, supplyAirflow, basis);
     mixed = mix.mixed;
     oaProcess = mix.oaLoad;
-    coilProcess = computeTwoPointProcess(mixed, supply, supplyAirflow, room.pressureKpa, basis);
+  }
+
+  const enteringCoil = mixed ?? room;
+
+  // Optional Reheat Coil: cool & dehumidify enteringCoil -> C (at W = W_S, RH = coilLeaveRh%), then reheat C -> S
+  let coilLeaving: PsychroState | null = null;
+  let reheatProcess: TwoPointProcessMetrics | null = null;
+  let coilProcess: TwoPointProcessMetrics;
+
+  if (input.enableReheat && supplyAirflow > 0) {
+    const targetRh = Math.max(80, Math.min(100, input.coilLeaveRh ?? 95));
+    const solvedC = solveFromAnyPair('RH', targetRh, 'W', supply.w, unit, room.pressureKpa).state;
+    if (solvedC.db < supply.db - 0.05) {
+      coilLeaving = solvedC;
+      coilProcess = computeTwoPointProcess(enteringCoil, coilLeaving, supplyAirflow, room.pressureKpa, basis);
+      reheatProcess = computeTwoPointProcess(coilLeaving, supply, supplyAirflow, room.pressureKpa, basis);
+    } else {
+      coilProcess = computeTwoPointProcess(enteringCoil, supply, supplyAirflow, room.pressureKpa, basis);
+    }
   } else {
-    coilProcess = computeTwoPointProcess(room, supply, supplyAirflow, room.pressureKpa, basis);
+    coilProcess = computeTwoPointProcess(enteringCoil, supply, supplyAirflow, room.pressureKpa, basis);
   }
 
   const roomProcess = computeTwoPointProcess(supply, room, supplyAirflow, room.pressureKpa, basis);
@@ -473,6 +497,7 @@ export function solveRoomLoadDesign(input: RoomLoadDesignInput): RoomLoadDesignR
   return {
     room,
     supply,
+    coilLeaving,
     mixed,
     outdoor,
     rscl,
@@ -486,6 +511,7 @@ export function solveRoomLoadDesign(input: RoomLoadDesignInput): RoomLoadDesignR
     roomProcess,
     oaProcess,
     coilProcess,
+    reheatProcess,
     warning,
   };
 }
