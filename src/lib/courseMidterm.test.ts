@@ -8,6 +8,18 @@ import {
   computeUFactor,
 } from './coolingLoad';
 import { PLR_COEFFICIENTS, computeAcmCycle, computePartLoad, computeVcc } from './refrigeration';
+import {
+  GLASS_CLF_WITH_SHADE,
+  GLASS_CLTD_IP,
+  GLASS_CLTD_SI,
+  LM_TABLE_SI,
+  OCCUPANTS_HEAT_TABLE,
+  OVERHANG_TABLE_611,
+  SHADING_COEFF_TABLE,
+  SHGF_IP,
+  SHGF_SI,
+  getWallCltd,
+} from './referenceTables';
 
 describe('01215464 Midterm Course Worked Examples Verification', () => {
   it('Ch.2-3 Slide 56–60: High Life Insurance Complete Psychrometric Analysis', () => {
@@ -221,5 +233,27 @@ describe('01215464 Midterm Course Worked Examples Verification', () => {
     expect(res.plr).toBeCloseTo(0.6, 3);
     expect(res.wFull).toBeCloseTo(138.9, 1);
     expect(res.wPart).toBeCloseTo(71.5, 0); // ~71.5–72 kW depending on table rounding (0.049/0.545/0.389 vs 0.05/0.54/0.39)
+  });
+
+  it('Appendix Reference Tables match Course Worked Examples (SI & IP)', () => {
+    // Example 2 (SI): Wall Group E, W at 16:00 = 15 K; Glass at 16:00 = 8 K; LM (14°N, Apr/Aug, E/W) = -0.5 K
+    expect(getWallCltd('E', 'W', 16, 'SI')).toBe(15);
+    expect(GLASS_CLTD_SI[15]).toBe(8);
+    expect(LM_TABLE_SI['14°N (กรุงเทพฯ)']['Apr/Aug']['E/W']).toBe(-0.5);
+
+    // Example 3 (SI): SHGF (14°N, Apr, E/W) = 716 W/m², SC (Single Clear Venetian Light) = 0.67, CLF (W, 16:00) = 0.82
+    expect(SHGF_SI['14°N (กรุงเทพฯ)']['E/W'][3]).toBe(716);
+    expect(SHADING_COEFF_TABLE.find((r) => r.id === 'single-clear')?.venetianLight).toBe(0.67);
+    expect(GLASS_CLF_WITH_SHADE['W'][15]).toBe(0.82);
+
+    // Example 4 (SI): Seated very light work = 70 W sensible, 45 W latent
+    const classroomPax = OCCUPANTS_HEAT_TABLE.find((r) => r.id === 'seated-light');
+    expect(classroomPax?.shgSI).toBe(70);
+    expect(classroomPax?.lhgSI).toBe(45);
+
+    // Pitta IP Slides: Glass CLTD 13:00 = 12°F; SHGF 40°N Aug SE/SW = 196; Overhang 32°N W 3pm = 0.97
+    expect(GLASS_CLTD_IP[12]).toBe(12);
+    expect(SHGF_IP['40°N']['SE/SW'][7]).toBe(196);
+    expect(OVERHANG_TABLE_611['32°N']['W']['3 pm']).toBe(0.97);
   });
 });

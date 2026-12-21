@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, Layers, Plane, Plus, Sun, ThermometerSun, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CheckCircle2, Layers, Plane, Plus, Sun, ThermometerSun, Trash2 } from 'lucide-react';
 import {
   WallLayer,
   computeCltdConduction,
@@ -9,11 +9,13 @@ import {
 } from '../lib/coolingLoad';
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
+import { TableTransferPayload } from './ReferenceTablesWorkspace';
 
 interface CoolingLoadWorkspaceProps {
   lang: Language;
   unit: UnitSystem;
   darkChrome: boolean;
+  tableTransfer?: TableTransferPayload | null;
   onSendToPsychroDesign: (payload: {
     rscl: number;
     rlcl: number;
@@ -26,6 +28,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   lang,
   unit,
   darkChrome,
+  tableTransfer,
   onSendToPsychroDesign,
 }) => {
   const isTh = lang === 'th';
@@ -128,6 +131,26 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   const [deltaW, setDeltaW] = useState<number>(0.01);
   const [fanPct, setFanPct] = useState<number>(0);
   const [supplyDeltaT, setSupplyDeltaT] = useState<number>(isSI ? 11 : 20);
+  const [lastAppliedLabel, setLastAppliedLabel] = useState<string | null>(null);
+
+  // Apply 1-click values transferred from Reference Tables tab
+  useEffect(() => {
+    if (!tableTransfer) return;
+    if (tableTransfer.surfaceType !== undefined) setSurfaceType(tableTransfer.surfaceType);
+    if (tableTransfer.condU !== undefined) setCondU(tableTransfer.condU);
+    if (tableTransfer.cltdTable !== undefined) setCltdTable(tableTransfer.cltdTable);
+    if (tableTransfer.cltdLm !== undefined) setCltdLm(tableTransfer.cltdLm);
+    if (tableTransfer.tOutMax !== undefined) setTOutMax(tableTransfer.tOutMax);
+    if (tableTransfer.dailyRange !== undefined) setDailyRange(tableTransfer.dailyRange);
+    if (tableTransfer.sc !== undefined) setSc(tableTransfer.sc);
+    if (tableTransfer.solarClf !== undefined) setSolarClf(tableTransfer.solarClf);
+    if (tableTransfer.shgfSun !== undefined) setShgfSun(tableTransfer.shgfSun);
+    if (tableTransfer.shgfShade !== undefined) setShgfShade(tableTransfer.shgfShade);
+    if (tableTransfer.slf !== undefined) setSlf(tableTransfer.slf);
+    if (tableTransfer.peopleShg !== undefined) setPeopleShg(tableTransfer.peopleShg);
+    if (tableTransfer.peopleLhg !== undefined) setPeopleLhg(tableTransfer.peopleLhg);
+    setLastAppliedLabel(tableTransfer.label);
+  }, [tableTransfer]);
 
   const rollup = useMemo(
     () =>
@@ -199,6 +222,24 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
   return (
     <div className="h-full overflow-y-auto p-3 pb-8 sm:p-4 sm:pb-10">
+      {lastAppliedLabel && (
+        <div className="mx-auto mb-3 flex max-w-7xl items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#006B4E] dark:text-emerald-400" />
+            <span>
+              {isTh ? 'ดึงค่าจากตารางเปิดค่าเรียบร้อย: ' : 'Applied from Reference Tables: '}
+              <b className="font-mono-num">{lastAppliedLabel}</b>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLastAppliedLabel(null)}
+            className="text-[11px] opacity-70 hover:opacity-100"
+          >
+            {isTh ? 'ปิด' : 'Dismiss'}
+          </button>
+        </div>
+      )}
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
         {/* CARD 1: Multi-Layer Wall/Roof U-Factor & R_T */}
         <section className={`rounded-2xl border p-4 shadow-xs ${cardBg}`}>

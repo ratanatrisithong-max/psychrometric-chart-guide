@@ -11,6 +11,7 @@ import {
   Moon,
   PanelRightClose,
   PanelRightOpen,
+  Search,
   Share2,
   Snowflake,
   Sun,
@@ -20,7 +21,7 @@ import {
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language, Translations } from '../i18n/types';
 
-export type AppWorkspace = 'psychro' | 'cooling' | 'refrig';
+export type AppWorkspace = 'psychro' | 'cooling' | 'refrig' | 'tables';
 
 interface TopBarProps {
   t: Translations;
@@ -129,6 +130,12 @@ export const TopBar: React.FC<TopBarProps> = ({
                 icon: ThermometerSun,
                 label: isTh ? 'ภาระความเย็น (4–5)' : 'Cooling Load (4–5)',
                 short: isTh ? 'ภาระฯ' : 'Load',
+              },
+              {
+                id: 'tables',
+                icon: Search,
+                label: isTh ? 'ตารางเปิดค่า' : 'Tables',
+                short: isTh ? 'ตาราง' : 'Tables',
               },
               {
                 id: 'refrig',

@@ -38,6 +38,10 @@ import { StatesSummaryTable } from './components/StatesSummaryTable';
 import { ExamFormulaModal } from './components/ExamFormulaModal';
 import { CoolingLoadWorkspace } from './components/CoolingLoadWorkspace';
 import { RefrigerationWorkspace } from './components/RefrigerationWorkspace';
+import {
+  ReferenceTablesWorkspace,
+  TableTransferPayload,
+} from './components/ReferenceTablesWorkspace';
 
 type SidebarTab = 'state' | 'process' | 'guide';
 
@@ -52,6 +56,7 @@ export function App() {
   const [unit, setUnit] = useState<UnitSystem>(initialUnit);
   const [lang, setLang] = useState<Language>(initialUrl.lang ?? 'th');
   const [workspace, setWorkspace] = useState<AppWorkspace>('psychro');
+  const [tableTransfer, setTableTransfer] = useState<TableTransferPayload | null>(null);
   const [darkChrome, setDarkChrome] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -638,6 +643,11 @@ export function App() {
     setPinnedPoints((prev) => [...prev, nextPt]);
   };
 
+  const handleApplyTableToCoolingLoad = (payload: Omit<TableTransferPayload, 'token'>) => {
+    setTableTransfer({ ...payload, token: Date.now() });
+    setWorkspace('cooling');
+  };
+
   const handleSendToPsychroDesign = (payload: {
     rscl: number;
     rlcl: number;
@@ -1064,13 +1074,24 @@ export function App() {
         </main>
       )}
 
-      {workspace === 'cooling' && (
+      {/* Keep CoolingLoadWorkspace mounted so values persist when hopping to Tables tab! */}
+      <main className={workspace === 'cooling' ? 'min-h-0 flex-1 overflow-y-auto' : 'hidden'}>
+        <CoolingLoadWorkspace
+          lang={lang}
+          unit={unit}
+          darkChrome={darkChrome}
+          tableTransfer={tableTransfer}
+          onSendToPsychroDesign={handleSendToPsychroDesign}
+        />
+      </main>
+
+      {workspace === 'tables' && (
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <CoolingLoadWorkspace
+          <ReferenceTablesWorkspace
             lang={lang}
             unit={unit}
             darkChrome={darkChrome}
-            onSendToPsychroDesign={handleSendToPsychroDesign}
+            onApplyToCoolingLoad={handleApplyTableToCoolingLoad}
           />
         </main>
       )}
