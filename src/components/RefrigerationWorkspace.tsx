@@ -20,6 +20,7 @@ import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
 import { PhChartCanvas } from './PhChartCanvas';
 import { TsChartCanvas } from './TsChartCanvas';
+import { Frac, Pow, Sub } from './MathExpr';
 
 interface RefrigerationWorkspaceProps {
   lang: Language;
@@ -477,48 +478,129 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             <span className="font-mono-num text-[10px] opacity-65">Auto-updated</span>
           </div>
           <div className="grid grid-cols-1 gap-3 font-mono-num text-[11px] leading-relaxed lg:grid-cols-2">
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1.5 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                 01. Vapor Compression Cycle (VCC)
               </div>
-              <div>q_L = h₁ − h₃ = {state.h1} − {state.h3} = <b>{vccResult.qL.toFixed(2)} {hUnit}</b></div>
-              <div>w_s = h₂ₛ − h₁ = {state.h2s} − {state.h1} = <b>{vccResult.wIsentropic.toFixed(2)} {hUnit}</b></div>
-              <div>w_c = w_s / η_c = {vccResult.wIsentropic.toFixed(2)} / {(state.vccEtaC / 100).toFixed(2)} = <b>{vccResult.wActual.toFixed(2)} {hUnit}</b></div>
-              <div>h₂,act = h₁ + w_c = {state.h1} + {vccResult.wActual.toFixed(2)} = <b>{vccResult.h2Actual.toFixed(2)} {hUnit}</b></div>
-              <div>COP = q_L / w_c = {vccResult.qL.toFixed(2)} / {vccResult.wActual.toFixed(2)} = <b>{vccResult.cop.toFixed(3)}</b> (EER = {vccResult.eer.toFixed(2)})</div>
-              <div>ṁ = Q̇_L / q_L = {state.vccLoad} / {vccResult.qL.toFixed(2)} = <b>{vccResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</b></div>
+              <div>
+                <Sub base="q" sub="L" /> = <Sub base="h" sub="1" /> − <Sub base="h" sub="3" /> = {state.h1} − {state.h3} = <b>{vccResult.qL.toFixed(2)} {hUnit}</b>
+              </div>
+              <div>
+                <Sub base="w" sub="s" /> = <Sub base="h" sub="2s" /> − <Sub base="h" sub="1" /> = {state.h2s} − {state.h1} = <b>{vccResult.wIsentropic.toFixed(2)} {hUnit}</b>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="w" sub="c" /> =</span>
+                <Frac num={<Sub base="w" sub="s" />} den={<Sub base="η" sub="c" />} />
+                <span>=</span>
+                <Frac num={vccResult.wIsentropic.toFixed(2)} den={(state.vccEtaC / 100).toFixed(2)} />
+                <span>= <b>{vccResult.wActual.toFixed(2)} {hUnit}</b></span>
+              </div>
+              <div>
+                <Sub base="h" sub="2,act" /> = <Sub base="h" sub="1" /> + <Sub base="w" sub="c" /> = {state.h1} + {vccResult.wActual.toFixed(2)} = <b>{vccResult.h2Actual.toFixed(2)} {hUnit}</b>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span>COP =</span>
+                <Frac num={<Sub base="q" sub="L" />} den={<Sub base="w" sub="c" />} />
+                <span>=</span>
+                <Frac num={vccResult.qL.toFixed(2)} den={vccResult.wActual.toFixed(2)} />
+                <span>= <b>{vccResult.cop.toFixed(3)}</b> (EER = {vccResult.eer.toFixed(2)})</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span>ṁ =</span>
+                <Frac num={<Sub base="Q̇" sub="L" />} den={<Sub base="q" sub="L" />} />
+                <span>=</span>
+                <Frac num={state.vccLoad} den={vccResult.qL.toFixed(2)} />
+                <span>= <b>{vccResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</b></span>
+              </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1.5 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
                 02. Aircraft ACM (Reversed Brayton)
               </div>
-              <div>r_p = P_h / P_l = {state.acmPHigh} / {state.acmPLow} = <b>{acmResult.pressureRatio.toFixed(3)}</b></div>
-              <div>T₂ₛ = T₁·r_p^((γ-1)/γ) = {acmResult.t1Abs.toFixed(1)} × {acmResult.pressureRatio.toFixed(2)}^{((state.acmGamma - 1) / state.acmGamma).toFixed(4)} = <b>{acmResult.t2sAbs.toFixed(2)} {absUnit}</b></div>
-              <div>T₂,act = T₁ + (T₂ₛ − T₁)/η_c = <b>{acmResult.t2ActAbs.toFixed(2)} {absUnit} ({acmResult.t2Act.toFixed(1)}{tempUnit})</b></div>
-              <div>T₄ₛ = T₃ / r_p^((γ-1)/γ) = {acmResult.t3Abs.toFixed(1)} / {Math.pow(acmResult.pressureRatio, (state.acmGamma - 1) / state.acmGamma).toFixed(3)} = <b>{acmResult.t4sAbs.toFixed(2)} {absUnit}</b></div>
-              <div>T₄,act = T₃ − η_t(T₃ − T₄ₛ) = <b>{acmResult.t4ActAbs.toFixed(2)} {absUnit} ({acmResult.t4Act.toFixed(1)}{tempUnit})</b></div>
-              <div>COP_act = (T₁ − T₄,act) / [(T₂,act − T₁) − (T₃ − T₄,act)] = <b>{acmResult.copActual.toFixed(3)}</b> (Ideal = {acmResult.copIdeal.toFixed(2)})</div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="r" sub="p" /> =</span>
+                <Frac num={<Sub base="P" sub="h" />} den={<Sub base="P" sub="l" />} />
+                <span>=</span>
+                <Frac num={state.acmPHigh} den={state.acmPLow} />
+                <span>= <b>{acmResult.pressureRatio.toFixed(3)}</b></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="T" sub="2s" /> = <Sub base="T" sub="1" />·</span>
+                <Pow base={<Sub base="r" sub="p" />} exp={<Frac num="γ−1" den="γ" />} />
+                <span>= {acmResult.t1Abs.toFixed(1)} × <Pow base={acmResult.pressureRatio.toFixed(2)} exp={((state.acmGamma - 1) / state.acmGamma).toFixed(4)} /> = <b>{acmResult.t2sAbs.toFixed(2)} {absUnit}</b></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="T" sub="2,act" /> = <Sub base="T" sub="1" /> +</span>
+                <Frac num={<><Sub base="T" sub="2s" /> − <Sub base="T" sub="1" /></>} den={<Sub base="η" sub="c" />} />
+                <span>= <b>{acmResult.t2ActAbs.toFixed(2)} {absUnit} ({acmResult.t2Act.toFixed(1)}{tempUnit})</b></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="T" sub="4s" /> =</span>
+                <Frac num={<Sub base="T" sub="3" />} den={<Pow base={<Sub base="r" sub="p" />} exp={<Frac num="γ−1" den="γ" />} />} />
+                <span>=</span>
+                <Frac num={acmResult.t3Abs.toFixed(1)} den={Math.pow(acmResult.pressureRatio, (state.acmGamma - 1) / state.acmGamma).toFixed(3)} />
+                <span>= <b>{acmResult.t4sAbs.toFixed(2)} {absUnit}</b></span>
+              </div>
+              <div>
+                <Sub base="T" sub="4,act" /> = <Sub base="T" sub="3" /> − <Sub base="η" sub="t" />(<Sub base="T" sub="3" /> − <Sub base="T" sub="4s" />) = <b>{acmResult.t4ActAbs.toFixed(2)} {absUnit} ({acmResult.t4Act.toFixed(1)}{tempUnit})</b>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="COP" sub="act" /> =</span>
+                <Frac
+                  num={<><Sub base="T" sub="1" /> − <Sub base="T" sub="4,act" /></>}
+                  den={<>(<Sub base="T" sub="2,act" /> − <Sub base="T" sub="1" />) − (<Sub base="T" sub="3" /> − <Sub base="T" sub="4,act" />)</>}
+                />
+                <span>= <b>{acmResult.copActual.toFixed(3)}</b> (Ideal = {acmResult.copIdeal.toFixed(2)})</span>
+              </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1.5 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                 03. Part-Load Ratio (PLR — {state.compType})
               </div>
-              <div>PLR = Q̇_part / Q̇_full = {state.qPart} / {state.qFull} = <b>{plrResult.plr.toFixed(3)}</b></div>
-              <div>Ẇ_full = Q̇_full / COP = {state.qFull} / {state.ratedCop} = <b>{plrResult.wFull.toFixed(2)}</b></div>
-              <div>f(PLR) = {state.plrA} + {state.plrB}({plrResult.plr.toFixed(3)}) + {state.plrC}({plrResult.plr.toFixed(3)})² = <b>{plrResult.powerFraction.toFixed(4)}</b></div>
-              <div>Ẇ_c = Ẇ_full × f(PLR) = <b>{plrResult.wPart.toFixed(2)}</b> | COP_part = <b>{plrResult.copPart.toFixed(2)}</b></div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span>PLR =</span>
+                <Frac num={<Sub base="Q̇" sub="part" />} den={<Sub base="Q̇" sub="full" />} />
+                <span>=</span>
+                <Frac num={state.qPart} den={state.qFull} />
+                <span>= <b>{plrResult.plr.toFixed(3)}</b></span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="Ẇ" sub="full" /> =</span>
+                <Frac num={<Sub base="Q̇" sub="full" />} den="COP" />
+                <span>=</span>
+                <Frac num={state.qFull} den={state.ratedCop} />
+                <span>= <b>{plrResult.wFull.toFixed(2)}</b></span>
+              </div>
+              <div>
+                f(PLR) = {state.plrA} + {state.plrB}({plrResult.plr.toFixed(3)}) + {state.plrC}({plrResult.plr.toFixed(3)})<sup className="math-sup">2</sup> = <b>{plrResult.powerFraction.toFixed(4)}</b>
+              </div>
+              <div>
+                <Sub base="Ẇ" sub="c" /> = <Sub base="Ẇ" sub="full" /> × f(PLR) = <b>{plrResult.wPart.toFixed(2)}</b> | <Sub base="COP" sub="part" /> = <b>{plrResult.copPart.toFixed(2)}</b>
+              </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1.5 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
                 04. ISA Atmosphere, Pressurization &amp; Skin Recovery (Ch. 1)
               </div>
-              <div>ΔP = P_cabin − P_amb = {cabinResult.cabin.pressurePsi.toFixed(2)} − {cabinResult.ambient.pressurePsi.toFixed(2)} = <b>{cabinResult.deltaPPsi.toFixed(2)} psi ({cabinResult.deltaPKpa.toFixed(1)} kPa)</b></div>
-              <div>T_total = T_amb(1 + 0.2·M²) = {cabinResult.ambient.tempK.toFixed(1)}(1 + 0.2×{state.mach}²) = <b>{cabinResult.totalTempK.toFixed(1)} K ({cabinResult.totalTempC.toFixed(1)} °C)</b></div>
-              <div>T_skin = T_amb(1 + r·0.2·M²) = {cabinResult.ambient.tempK.toFixed(1)}(1 + {state.recoveryFactor}×0.2×{state.mach}²) = <b>{cabinResult.recoveryTempK.toFixed(1)} K ({cabinResult.recoveryTempC.toFixed(1)} °C)</b></div>
-              <div>ṁ_supply = Q_s / (c_p·ΔT) = {state.cabinQsKw} / (1.005 × {state.cabinDeltaT}) = <b>{cabinResult.supplyMassFlowKgS.toFixed(2)} kg/s</b> (Min OA = {cabinResult.minOaKgS.toFixed(2)} kg/s)</div>
+              <div>
+                ΔP = <Sub base="P" sub="cabin" /> − <Sub base="P" sub="amb" /> = {cabinResult.cabin.pressurePsi.toFixed(2)} − {cabinResult.ambient.pressurePsi.toFixed(2)} = <b>{cabinResult.deltaPPsi.toFixed(2)} psi ({cabinResult.deltaPKpa.toFixed(1)} kPa)</b>
+              </div>
+              <div>
+                <Sub base="T" sub="total" /> = <Sub base="T" sub="amb" />(1 + 0.2·M<sup className="math-sup">2</sup>) = {cabinResult.ambient.tempK.toFixed(1)}(1 + 0.2×{state.mach}<sup className="math-sup">2</sup>) = <b>{cabinResult.totalTempK.toFixed(1)} K ({cabinResult.totalTempC.toFixed(1)} °C)</b>
+              </div>
+              <div>
+                <Sub base="T" sub="skin" /> = <Sub base="T" sub="amb" />(1 + r·0.2·M<sup className="math-sup">2</sup>) = {cabinResult.ambient.tempK.toFixed(1)}(1 + {state.recoveryFactor}×0.2×{state.mach}<sup className="math-sup">2</sup>) = <b>{cabinResult.recoveryTempK.toFixed(1)} K ({cabinResult.recoveryTempC.toFixed(1)} °C)</b>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span><Sub base="ṁ" sub="supply" /> =</span>
+                <Frac num={<Sub base="Q" sub="s" />} den={<><Sub base="c" sub="p" />·ΔT</>} />
+                <span>=</span>
+                <Frac num={state.cabinQsKw} den={`1.005 × ${state.cabinDeltaT}`} />
+                <span>= <b>{cabinResult.supplyMassFlowKgS.toFixed(2)} kg/s</b> (Min OA = {cabinResult.minOaKgS.toFixed(2)} kg/s)</span>
+              </div>
             </div>
           </div>
         </section>
@@ -576,11 +658,11 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             {/* Operating Conditions (T_E, T_C, Superheat, Subcool) */}
             <div className="mb-2.5 grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
-                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">T_E ({tempUnit})</span>
+                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]"><Sub base="T" sub="E" /> ({tempUnit})</span>
                 <input type="number" step={1} value={state.tEvap} onChange={cycleTempPatch('tEvap')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]">T_C ({tempUnit})</span>
+                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]"><Sub base="T" sub="C" /> ({tempUnit})</span>
                 <input type="number" step={1} value={state.tCond} onChange={cycleTempPatch('tCond')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
@@ -596,32 +678,32 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             {/* Pressure Strip from Chart */}
             <div className="mb-2.5 flex items-center justify-between rounded-md border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-1 font-mono-num text-[10.5px] dark:border-[#27302c] dark:bg-[#131715]">
               <span>
-                P_E = <b>{phAutoCycle.pEvap.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
+                <Sub base="P" sub="E" /> = <b>{phAutoCycle.pEvap.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
               </span>
               <span>
-                P_C = <b>{phAutoCycle.pCond.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
+                <Sub base="P" sub="C" /> = <b>{phAutoCycle.pCond.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
               </span>
               <span className="opacity-75">
-                r_p = <b>{(phAutoCycle.pCond / Math.max(0.01, phAutoCycle.pEvap)).toFixed(2)}</b>
+                <Sub base="r" sub="p" /> = <b>{(phAutoCycle.pCond / Math.max(0.01, phAutoCycle.pEvap)).toFixed(2)}</b>
               </span>
             </div>
 
             {/* Direct Enthalpy / Efficiency / Load Inputs (Editable for Exam Overrides!) */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
-                <span>h₁ ({hUnit})</span>
+                <span><Sub base="h" sub="1" /> ({hUnit})</span>
                 <input type="number" step={0.5} value={state.h1} onChange={manualVccPatch('h1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>h₂ₛ ({hUnit})</span>
+                <span><Sub base="h" sub="2s" /> ({hUnit})</span>
                 <input type="number" step={0.5} value={state.h2s} onChange={manualVccPatch('h2s')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>h₃ = h₄</span>
+                <span><Sub base="h" sub="3" /> = <Sub base="h" sub="4" /></span>
                 <input type="number" step={0.5} value={state.h3} onChange={manualVccPatch('h3')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>η_c (%)</span>
+                <span><Sub base="η" sub="c" /> (%)</span>
                 <input
                   type="number"
                   min={10}
@@ -633,15 +715,15 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
                 />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>Q̇_L ({loadUnit})</span>
+                <span><Sub base="Q̇" sub="L" /> ({loadUnit})</span>
                 <input type="number" min={0} step={isSI ? 1 : 500} value={state.vccLoad} onChange={numPatch('vccLoad')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>ρ₁ ({isSI ? 'kg/m³' : 'lb/ft³'})</span>
+                <span><Sub base="ρ" sub="1" /> ({isSI ? 'kg/m³' : 'lb/ft³'})</span>
                 <input type="number" min={0.01} step={0.05} value={state.vccRho1} onChange={manualVccPatch('vccRho1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="opacity-70">h_f (Evap)</span>
+                <span className="opacity-70"><Sub base="h" sub="f" /> (Evap)</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -652,7 +734,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
                 />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="opacity-70">h_g (Evap)</span>
+                <span className="opacity-70"><Sub base="h" sub="g" /> (Evap)</span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -667,19 +749,19 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
 
           <div className="studio-tray mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 font-mono-num text-[11.5px] dark:border-l-[#34d399]">
             <div className="flex justify-between">
-              <span className="opacity-70">q_L = h₁−h₄</span>
+              <span className="opacity-70"><Sub base="q" sub="L" /> = <Sub base="h" sub="1" />−<Sub base="h" sub="4" /></span>
               <b>{vccResult.qL.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">w_c (Act)</span>
+              <span className="opacity-70"><Sub base="w" sub="c" /> (Act)</span>
               <b>{vccResult.wActual.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">h₂ (Act)</span>
+              <span className="opacity-70"><Sub base="h" sub="2" /> (Act)</span>
               <b>{vccResult.h2Actual.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">q_H = h₂−h₃</span>
+              <span className="opacity-70"><Sub base="q" sub="H" /> = <Sub base="h" sub="2" />−<Sub base="h" sub="3" /></span>
               <b>{vccResult.qH.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
@@ -687,7 +769,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <b className="text-[#0f4c3a] dark:text-[#6ee7b7]">{vccResult.cop.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">COP_Carnot</span>
+              <span className="opacity-70"><Sub base="COP" sub="Carnot" /></span>
               <b>{vccResult.copCarnot !== null ? vccResult.copCarnot.toFixed(2) : '—'}</b>
             </div>
             <div className="flex justify-between">
@@ -695,7 +777,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <b>{vccResult.eer.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">% Vapor x₄</span>
+              <span className="opacity-70">% Vapor <Sub base="x" sub="4" /></span>
               <b>{vccResult.vaporFractionPercent !== null ? `${vccResult.vaporFractionPercent.toFixed(1)}%` : '—'}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 dark:border-[#2a332e]">
@@ -706,8 +788,10 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <span className="opacity-70">Vol</span>
               <b>{vccResult.volumeFlow.toFixed(2)} {isSI ? 'm³/s' : 'ft³/hr'}</b>
             </div>
-            <div className="col-span-2 flex justify-between font-bold text-[#c2591a] dark:text-[#e58344]">
-              <span>Ẇ_c = Q̇_L / COP</span>
+            <div className="col-span-2 flex items-center justify-between font-bold text-[#c2591a] dark:text-[#e58344]">
+              <span className="inline-flex items-center gap-1">
+                <Sub base="Ẇ" sub="c" /> = <Frac num={<Sub base="Q̇" sub="L" />} den="COP" />
+              </span>
               <span>
                 {vccResult.compressorPower.toFixed(1)} {loadUnit}
                 {!isSI && ` (${vccResult.compressorPowerKw.toFixed(2)} kW)`}
@@ -747,35 +831,35 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
-                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">T₁ ({tempUnit})</span>
+                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]"><Sub base="T" sub="1" /> ({tempUnit})</span>
                 <input type="number" step={1} value={state.acmT1} onChange={numPatch('acmT1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]">T₃ ({tempUnit})</span>
+                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]"><Sub base="T" sub="3" /> ({tempUnit})</span>
                 <input type="number" step={1} value={state.acmT3} onChange={numPatch('acmT3')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>P_l ({isSI ? 'kPa' : 'psia'})</span>
+                <span><Sub base="P" sub="l" /> ({isSI ? 'kPa' : 'psia'})</span>
                 <input type="number" min={1} step={isSI ? 10 : 1} value={state.acmPLow} onChange={numPatch('acmPLow')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>P_h ({isSI ? 'kPa' : 'psia'})</span>
+                <span><Sub base="P" sub="h" /> ({isSI ? 'kPa' : 'psia'})</span>
                 <input type="number" min={1} step={isSI ? 10 : 2} value={state.acmPHigh} onChange={numPatch('acmPHigh')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>η_c (%)</span>
+                <span><Sub base="η" sub="c" /> (%)</span>
                 <input type="number" min={10} max={100} step={1} value={state.acmEtaC} onChange={numPatch('acmEtaC')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>η_t (%)</span>
+                <span><Sub base="η" sub="t" /> (%)</span>
                 <input type="number" min={10} max={100} step={1} value={state.acmEtaT} onChange={numPatch('acmEtaT')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>γ = C_p/C_v</span>
+                <span className="inline-flex items-center gap-0.5">γ = <Frac num={<Sub base="C" sub="p" />} den={<Sub base="C" sub="v" />} /></span>
                 <input type="number" step={0.01} value={state.acmGamma} onChange={numPatch('acmGamma')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
-                <span>Q̇_L ({loadUnit})</span>
+                <span><Sub base="Q̇" sub="L" /> ({loadUnit})</span>
                 <input type="number" min={0} step={isSI ? 1 : 500} value={state.acmLoad} onChange={numPatch('acmLoad')} className={`w-20 ${inpBase}`} />
               </div>
             </div>
@@ -783,61 +867,63 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             {/* Entropy Generation & Pressure Ratio Summary Strip */}
             <div className="mt-2.5 flex items-center justify-between rounded-md border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-1 font-mono-num text-[10.5px] dark:border-[#27302c] dark:bg-[#131715]">
               <span>
-                r_p = <b>{acmResult.pressureRatio.toFixed(2)}</b>
+                <Sub base="r" sub="p" /> = <b>{acmResult.pressureRatio.toFixed(2)}</b>
               </span>
               <span>
-                Δs_c = <b>{(acmTsCycle.s2.s - acmTsCycle.s1.s).toFixed(3)}</b>
+                <Sub base="Δs" sub="c" /> = <b>{(acmTsCycle.s2.s - acmTsCycle.s1.s).toFixed(3)}</b>
               </span>
               <span>
-                Δs_t = <b>{(acmTsCycle.s4.s - acmTsCycle.s3.s).toFixed(3)}</b>
+                <Sub base="Δs" sub="t" /> = <b>{(acmTsCycle.s4.s - acmTsCycle.s3.s).toFixed(3)}</b>
               </span>
             </div>
           </div>
 
           <div className="studio-tray mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-[11.5px]">
             <div className="flex justify-between">
-              <span className="opacity-70">T₁ / T₃ ({absUnit})</span>
+              <span className="opacity-70"><Sub base="T" sub="1" /> / <Sub base="T" sub="3" /> ({absUnit})</span>
               <b>{acmResult.t1Abs.toFixed(0)} / {acmResult.t3Abs.toFixed(0)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₁ − T₄</span>
+              <span className="opacity-70"><Sub base="T" sub="1" /> − <Sub base="T" sub="4" /></span>
               <b>{acmResult.deltaTRefrig.toFixed(1)} {absUnit}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₂ₛ ({absUnit})</span>
+              <span className="opacity-70"><Sub base="T" sub="2s" /> ({absUnit})</span>
               <b>{acmResult.t2sAbs.toFixed(1)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₄ₛ ({absUnit})</span>
+              <span className="opacity-70"><Sub base="T" sub="4s" /> ({absUnit})</span>
               <b>{acmResult.t4sAbs.toFixed(1)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₂,act</span>
+              <span className="opacity-70"><Sub base="T" sub="2,act" /></span>
               <b className="text-[#c2591a] dark:text-[#e58344]">{acmResult.t2Act.toFixed(1)}{tempUnit}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">T₄,act</span>
+              <span className="opacity-70"><Sub base="T" sub="4,act" /></span>
               <b className="text-[#0f4c3a] dark:text-[#6ee7b7]">{acmResult.t4Act.toFixed(1)}{tempUnit}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">q_L ({hUnit})</span>
+              <span className="opacity-70"><Sub base="q" sub="L" /> ({hUnit})</span>
               <b>{acmResult.qL.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">w_net ({hUnit})</span>
+              <span className="opacity-70"><Sub base="w" sub="net" /> ({hUnit})</span>
               <b>{acmResult.wNet.toFixed(2)}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 text-sm dark:border-[#2a332e]">
-              <span className="opacity-70">COP_ideal</span>
+              <span className="opacity-70"><Sub base="COP" sub="ideal" /></span>
               <b>{acmResult.copIdeal.toFixed(3)}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 text-sm font-bold text-[#0f4c3a] dark:border-[#2a332e] dark:text-[#6ee7b7]">
-              <span>COP_act</span>
+              <span><Sub base="COP" sub="act" /></span>
               <span>{acmResult.copActual.toFixed(3)}</span>
             </div>
             {acmResult.massFlow !== null && (
-              <div className="col-span-2 flex justify-between font-semibold">
-                <span>ṁ = Q̇_L / q_L</span>
+              <div className="col-span-2 flex items-center justify-between font-semibold">
+                <span className="inline-flex items-center gap-1">
+                  ṁ = <Frac num={<Sub base="Q̇" sub="L" />} den={<Sub base="q" sub="L" />} />
+                </span>
                 <span>{acmResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</span>
               </div>
             )}
@@ -886,11 +972,11 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
 
           <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
-              <label className="mb-1 block text-[11px] opacity-75">Q̇_full (kW / TR)</label>
+              <label className="mb-1 block text-[11px] opacity-75"><Sub base="Q̇" sub="full" /> (kW / TR)</label>
               <input type="number" min={0} step={10} value={state.qFull} onChange={numPatch('qFull')} className={`w-full ${inpBase}`} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] opacity-75">Q̇_part (kW / TR)</label>
+              <label className="mb-1 block text-[11px] opacity-75"><Sub base="Q̇" sub="part" /> (kW / TR)</label>
               <input type="number" min={0} step={10} value={state.qPart} onChange={numPatch('qPart')} className={`w-full ${inpBase}`} />
             </div>
             <div>
@@ -913,19 +999,23 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
 
           <div className="studio-tray mt-3.5 grid grid-cols-2 gap-3 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs sm:grid-cols-5">
             <div>
-              <div className="text-[10px] opacity-65">PLR = Q̇_l / Q̇_full</div>
+              <div className="flex items-center gap-0.5 text-[10px] opacity-65">
+                PLR = <Frac num={<Sub base="Q̇" sub="part" />} den={<Sub base="Q̇" sub="full" />} />
+              </div>
               <div className="text-sm font-bold">{plrResult.plr.toFixed(3)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">Ẇ_full = Q̇_full / COP</div>
+              <div className="flex items-center gap-0.5 text-[10px] opacity-65">
+                <Sub base="Ẇ" sub="full" /> = <Frac num={<Sub base="Q̇" sub="full" />} den="COP" />
+              </div>
               <div className="text-sm font-bold">{plrResult.wFull.toFixed(2)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">a + b·PLR + c·PLR²</div>
+              <div className="text-[10px] opacity-65">a + b·PLR + c·PLR<sup className="math-sup">2</sup></div>
               <div className="text-sm font-bold">{plrResult.powerFraction.toFixed(4)}</div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">Ẇ_c (Part Load)</div>
+              <div className="text-[10px] opacity-65"><Sub base="Ẇ" sub="c" /> (Part Load)</div>
               <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {plrResult.wPart.toFixed(2)}
               </div>
@@ -1027,11 +1117,11 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <input type="number" min={0} step={10} value={state.cabinOccupants} onChange={numPatch('cabinOccupants')} className={`w-full ${inpBase}`} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] opacity-75">Cabin Q_s (kW)</label>
+              <label className="mb-1 block text-[11px] opacity-75">Cabin <Sub base="Q" sub="s" /> (kW)</label>
               <input type="number" min={0} step={1} value={state.cabinQsKw} onChange={numPatch('cabinQsKw')} className={`w-full ${inpBase}`} />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] opacity-75">ΔT (T_cab−T_sup K)</label>
+              <label className="mb-1 block text-[11px] opacity-75">ΔT (<Sub base="T" sub="cab" />−<Sub base="T" sub="sup" /> K)</label>
               <input type="number" min={1} step={1} value={state.cabinDeltaT} onChange={numPatch('cabinDeltaT')} className={`w-full ${inpBase}`} />
             </div>
           </div>
@@ -1050,7 +1140,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <div className="font-bold">
                 {cabinResult.cabin.pressureKpa.toFixed(2)} kPa ({cabinResult.cabin.pressurePsi.toFixed(2)} psia)
               </div>
-              <div className="text-[10px] opacity-70">P_O₂ = {cabinResult.cabin.o2PartialKpa.toFixed(1)} kPa</div>
+              <div className="text-[10px] opacity-70"><Sub base="P" sub={<>O<sub className="math-sub">2</sub></>} /> = {cabinResult.cabin.o2PartialKpa.toFixed(1)} kPa</div>
             </div>
 
             <div>
@@ -1062,7 +1152,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             </div>
 
             <div>
-              <div className="text-[10px] opacity-65">Ram Total / Skin T_rec</div>
+              <div className="text-[10px] opacity-65">Ram Total / Skin <Sub base="T" sub="rec" /></div>
               <div className="font-bold">
                 {cabinResult.totalTempC.toFixed(1)} / <span className="text-[#c2591a] dark:text-[#e58344]">{cabinResult.recoveryTempC.toFixed(1)} °C</span>
               </div>

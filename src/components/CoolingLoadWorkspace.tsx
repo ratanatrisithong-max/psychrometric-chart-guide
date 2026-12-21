@@ -10,6 +10,7 @@ import {
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
 import { TableTransferPayload } from './ReferenceTablesWorkspace';
+import { Frac, Sub } from './MathExpr';
 
 interface CoolingLoadWorkspaceProps {
   lang: Language;
@@ -584,39 +585,50 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             <span className="font-mono-num text-[10px] opacity-65">Auto-updated</span>
           </div>
           <div className="grid grid-cols-1 gap-3 font-mono-num text-[11px] leading-relaxed lg:grid-cols-2">
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
-                01. R_total &amp; U-Factor
+                01. <Sub base="R" sub="total" /> &amp; U-Factor
               </div>
               <div>
-                R_T = {uResult.layerRs.map((r) => r.toFixed(3)).join(' + ')} = <b>{uResult.totalR.toFixed(4)} {rUnit}</b>
+                <Sub base="R" sub="T" /> = {uResult.layerRs.map((r) => r.toFixed(3)).join(' + ')} = <b>{uResult.totalR.toFixed(4)} {rUnit}</b>
               </div>
-              <div>
-                U = 1 / R_T = 1 / {uResult.totalR.toFixed(4)} = <b>{uResult.uFactor.toFixed(3)} {uUnit}</b>
+              <div className="flex flex-wrap items-center gap-1">
+                <span>U =</span>
+                <Frac num="1" den={<Sub base="R" sub="T" />} />
+                <span>=</span>
+                <Frac num="1" den={uResult.totalR.toFixed(4)} />
+                <span>= <b>{uResult.uFactor.toFixed(3)} {uUnit}</b></span>
               </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
                 02. Conduction ({surfaceResults.length} {isTh ? 'พื้นผิวรวมกัน' : 'Surfaces Combined'})
               </div>
-              <div>
-                t_m = t_o − DR/2 = {tOutMax} − {dailyRange}/2 = <b>{cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}</b>
+              <div className="flex flex-wrap items-center gap-1">
+                <Sub base="t" sub="m" />
+                <span>=</span>
+                <Sub base="t" sub="o" />
+                <span>−</span>
+                <Frac num="DR" den="2" />
+                <span>= {tOutMax} −</span>
+                <Frac num={dailyRange} den="2" />
+                <span>= <b>{cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}</b></span>
               </div>
               {surfaceResults
                 .filter((e) => e.item.area > 0)
                 .map(({ item, res }) => (
                   <div key={item.id}>
-                    <b>{item.name}</b>: CLTD_c = {item.surfaceType === 'opaque' ? `(${item.cltdTable}+(${item.lm}))×${item.colorK}` : `${item.cltdTable}`} + ({isSI ? '25.5' : '78'}−{tRoom}) + ({res.meanOutdoorTemp.toFixed(1)}−{isSI ? '29.4' : '85'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
+                    <b>{item.name}</b>: <Sub base="CLTD" sub="cor" /> = {item.surfaceType === 'opaque' ? `(${item.cltdTable}+(${item.lm}))×${item.colorK}` : `${item.cltdTable}`} + ({isSI ? '25.5' : '78'}−{tRoom}) + ({res.meanOutdoorTemp.toFixed(1)}−{isSI ? '29.4' : '85'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
                   </div>
                 ))}
               <div className="mt-1 border-t border-[#e3ded2] pt-1 dark:border-[#2a332e]">
-                ΣQ_cond = <b>{Math.round(totalSurfacesConduction + extraConduction).toLocaleString()} {powerUnit}</b>
+                <Sub base="ΣQ" sub="cond" /> = <b>{Math.round(totalSurfacesConduction + extraConduction).toLocaleString()} {powerUnit}</b>
                 {extraConduction > 0 && ` (รวม extra ${extraConduction.toLocaleString()})`}
               </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
                 03. Solar Gain &amp; Overhang Shading
               </div>
@@ -624,25 +636,25 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 Shadow S = P × SLF = {overhangDepth} × {slf} = <b>{solarResult.shadowDrop.toFixed(2)}</b> | Sunlit A = <b>{solarResult.sunlitArea.toFixed(2)} {areaUnit}</b>, Shaded A = <b>{solarResult.shadedArea.toFixed(2)} {areaUnit}</b>
               </div>
               <div>
-                Q_sun = {solarResult.sunlitArea.toFixed(2)} × {sc} × {shgfSun} × {solarClf} = <b>{Math.round(solarResult.qSunlit).toLocaleString()} {powerUnit}</b>
+                <Sub base="Q" sub="sun" /> = {solarResult.sunlitArea.toFixed(2)} × {sc} × {shgfSun} × {solarClf} = <b>{Math.round(solarResult.qSunlit).toLocaleString()} {powerUnit}</b>
               </div>
               <div>
-                Q_shade = {solarResult.shadedArea.toFixed(2)} × {sc} × {shgfShade} × {solarClf} = <b>{Math.round(solarResult.qShaded).toLocaleString()} {powerUnit}</b> → Q_solar = <b>{Math.round(solarResult.qTotal).toLocaleString()} {powerUnit}</b>
+                <Sub base="Q" sub="shade" /> = {solarResult.shadedArea.toFixed(2)} × {sc} × {shgfShade} × {solarClf} = <b>{Math.round(solarResult.qShaded).toLocaleString()} {powerUnit}</b> → <Sub base="Q" sub="solar" /> = <b>{Math.round(solarResult.qTotal).toLocaleString()} {powerUnit}</b>
               </div>
             </div>
 
-            <div className="studio-tray rounded-lg p-3">
+            <div className="studio-tray space-y-1 rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                 04. Internal, Ventilation &amp; Coil Rollup
               </div>
               <div>
-                People: Q_s = {peopleCount}×{peopleShg}×{peopleClf} = <b>{Math.round(rollup.peopleSensible).toLocaleString()}</b> | Q_l = {peopleCount}×{peopleLhg} = <b>{Math.round(rollup.peopleLatent).toLocaleString()} {powerUnit}</b>
+                People: <Sub base="Q" sub="s" /> = {peopleCount}×{peopleShg}×{peopleClf} = <b>{Math.round(rollup.peopleSensible).toLocaleString()}</b> | <Sub base="Q" sub="l" /> = {peopleCount}×{peopleLhg} = <b>{Math.round(rollup.peopleLatent).toLocaleString()} {powerUnit}</b>
               </div>
               <div>
                 Lights = {isSI ? '' : '3.41×'}{lightWatts}×{lightFul}×{lightFsa}×{lightClf} = <b>{Math.round(rollup.lightingSensible).toLocaleString()}</b> | Equip S/L = <b>{Math.round(rollup.equipSensible).toLocaleString()}/{Math.round(rollup.equipLatent).toLocaleString()}</b>
               </div>
               <div>
-                Vent OA: Q_s = {isSI ? '1.23' : '1.10'}×{ventFlow}×{deltaT} = <b>{Math.round(rollup.ventSensible).toLocaleString()}</b> | Q_l = {isSI ? '3010' : '4840'}×{ventFlow}×{deltaW} = <b>{Math.round(rollup.ventLatent).toLocaleString()} {powerUnit}</b>
+                Vent OA: <Sub base="Q" sub="s" /> = {isSI ? '1.23' : '1.10'}×{ventFlow}×{deltaT} = <b>{Math.round(rollup.ventSensible).toLocaleString()}</b> | <Sub base="Q" sub="l" /> = {isSI ? '3010' : '4840'}×{ventFlow}×{deltaW} = <b>{Math.round(rollup.ventLatent).toLocaleString()} {powerUnit}</b>
               </div>
               <div>
                 RSCL = <b>{Math.round(rollup.roomSensible).toLocaleString()}</b> | Fan ({fanPct}%) = <b>{Math.round(rollup.fanHeat).toLocaleString()}</b> | CTCL = <b>{Math.round(rollup.coilTotal).toLocaleString()} {powerUnit} ({rollup.tons.toFixed(2)} TR)</b>
@@ -679,7 +691,11 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 01
               </span>
               <h3 className="text-sm font-bold">
-                {isTh ? 'ค่าความต้านทานความร้อนรวม (R_T) & U-Factor' : 'Multi-Layer R_T & U-Factor'}
+                {isTh ? (
+                  <>ค่าความต้านทานความร้อนรวม (<Sub base="R" sub="T" />) &amp; U-Factor</>
+                ) : (
+                  <>Multi-Layer <Sub base="R" sub="T" /> &amp; U-Factor</>
+                )}
               </h3>
             </div>
             <button
@@ -827,11 +843,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           <div className="studio-tray mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 dark:border-l-[#34d399]">
             <div className="flex flex-wrap gap-5 font-mono-num text-xs">
               <div>
-                <div className="text-[10px] opacity-65">R_total ({rUnit})</div>
+                <div className="text-[10px] opacity-65"><Sub base="R" sub="total" /> ({rUnit})</div>
                 <div className="text-sm font-bold">{uResult.totalR.toFixed(4)}</div>
               </div>
               <div>
-                <div className="text-[10px] opacity-65">U = 1 / R_T ({uUnit})</div>
+                <div className="flex items-center gap-1 text-[10px] opacity-65">
+                  <span>U =</span>
+                  <Frac num="1" den={<Sub base="R" sub="T" />} />
+                  <span>({uUnit})</span>
+                </div>
                 <div className="text-sm font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
                   {uResult.uFactor.toFixed(3)}
                 </div>
@@ -856,7 +876,11 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 02
               </span>
               <h3 className="text-sm font-bold">
-                {isTh ? 'การนำความร้อนผนัง/หลังคา/กระจก (CLTD_cor)' : 'Exterior Conduction (CLTD_cor)'}
+                {isTh ? (
+                  <>การนำความร้อนผนัง/หลังคา/กระจก (<Sub base="CLTD" sub="cor" />)</>
+                ) : (
+                  <>Exterior Conduction (<Sub base="CLTD" sub="cor" />)</>
+                )}
               </h3>
             </div>
             <div className="flex items-center gap-1.5">
@@ -927,11 +951,11 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           {/* Shared Outdoor & Room Design Temps (apply to all surfaces automatically!) */}
           <div className="mb-2.5 grid grid-cols-3 gap-2 rounded-lg border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-2 text-[11px] dark:border-[#262e2a] dark:bg-[#131715]">
             <div className="flex items-center justify-between gap-1">
-              <span className="opacity-75">t_R ({tempUnit})</span>
+              <span className="opacity-75"><Sub base="t" sub="R" /> ({tempUnit})</span>
               <input type="number" step={0.5} value={tRoom} onChange={numChange(setTRoom)} className={`w-16 ${inpBase}`} />
             </div>
             <div className="flex items-center justify-between gap-1">
-              <span className="opacity-75">t_o ({tempUnit})</span>
+              <span className="opacity-75"><Sub base="t" sub="o" /> ({tempUnit})</span>
               <input type="number" step={0.5} value={tOutMax} onChange={numChange(setTOutMax)} className={`w-16 ${inpBase}`} />
             </div>
             <div className="flex items-center justify-between gap-1">
@@ -1052,13 +1076,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
           <div className="studio-tray mt-3 grid grid-cols-2 gap-2 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs sm:grid-cols-4">
             <div>
-              <div className="text-[10px] opacity-65">t_m = t_o−DR/2</div>
+              <div className="flex items-center gap-0.5 text-[10px] opacity-65">
+                <Sub base="t" sub="m" />=<Sub base="t" sub="o" />−<Frac num="DR" den="2" />
+              </div>
               <div className="text-sm font-bold">
                 {cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">CLTD_cor ({isTh ? 'นี้' : 'cur'})</div>
+              <div className="text-[10px] opacity-65"><Sub base="CLTD" sub="cor" /> ({isTh ? 'นี้' : 'cur'})</div>
               <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {cltdResult.cltdCorrected.toFixed(2)} {isSI ? 'K' : '°F'}
               </div>
@@ -1146,7 +1172,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">Q_solar</div>
+              <div className="text-[10px] opacity-65"><Sub base="Q" sub="solar" /></div>
               <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {Math.round(solarResult.qTotal).toLocaleString()} {powerUnit}
               </div>
@@ -1190,13 +1216,13 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               <input type="number" min={0} step={50} value={lightWatts} onChange={numChange(setLightWatts)} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
-              <span>F_sa (1.0 / 1.25)</span>
+              <span><Sub base="F" sub="sa" /> (1.0 / 1.25)</span>
               <input type="number" step={0.05} value={lightFsa} onChange={numChange(setLightFsa)} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
-              <span>F_ul / Light CLF</span>
+              <span><Sub base="F" sub="ul" /> / Light CLF</span>
               <div className="flex shrink-0 gap-1">
-                <input type="number" step={0.1} value={lightFul} onChange={numChange(setLightFul)} className={inpSm} title="Lighting Use Factor (F_ul)" />
+                <input type="number" step={0.1} value={lightFul} onChange={numChange(setLightFul)} className={inpSm} title="Lighting Use Factor" />
                 <input type="number" step={0.1} value={lightClf} onChange={numChange(setLightClf)} className={inpSm} title="Lighting CLF" />
               </div>
             </div>
@@ -1234,7 +1260,13 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               <input type="number" step={0.0005} value={deltaW} onChange={numChange(setDeltaW)} className={inp} />
             </div>
             <div className="col-span-2 flex items-center justify-between gap-1">
-              <span>{isTh ? 'ΔT ลมจ่าย (t_Room − t_Supply) สำหรับหาปริมาณลมจ่าย' : 'Supply ΔT (t_Room − t_Supply) for Supply Flow'}</span>
+              <span>
+                {isTh ? (
+                  <>ΔT ลมจ่าย (<Sub base="t" sub="Room" /> − <Sub base="t" sub="Supply" />) สำหรับหาปริมาณลมจ่าย</>
+                ) : (
+                  <>Supply ΔT (<Sub base="t" sub="Room" /> − <Sub base="t" sub="Supply" />) for Supply Flow</>
+                )}
+              </span>
               <input type="number" step={0.5} value={supplyDeltaT} onChange={numChange(setSupplyDeltaT)} className={inp} />
             </div>
           </div>

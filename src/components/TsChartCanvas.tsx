@@ -12,6 +12,7 @@ import {
 } from '../lib/airTsProps';
 import { AcmResult } from '../lib/refrigeration';
 import { Language } from '../i18n/types';
+import { Sub, fillCanvasSubText, measureCanvasSubText } from './MathExpr';
 
 export interface TsLayerToggles {
   isobars: boolean;
@@ -450,17 +451,17 @@ function drawCurvedIsobarProcess(
   ctx.closePath();
   ctx.fill();
 
-  // Label Pill at labelFrac along curve
+  // Label Pill at labelFrac along curve (with true canvas subscripts!)
   const lblIdx = Math.max(1, Math.min(steps - 1, Math.round(steps * labelFrac)));
   const pLbl = pts[lblIdx];
-  ctx.font = '700 9.5px "IBM Plex Mono", monospace';
-  const tw = ctx.measureText(label).width;
+  const baseFont = '700 9.5px "IBM Plex Mono", monospace';
+  const subFont = '700 7.2px "IBM Plex Mono", monospace';
+  const tw = measureCanvasSubText(ctx, label, baseFont, subFont);
   ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.fillRect(pLbl.x - tw / 2 - 4, pLbl.y + labelOffsetY - 7, tw + 8, 14);
+  ctx.fillRect(pLbl.x - tw / 2 - 4, pLbl.y + labelOffsetY - 7.5, tw + 8, 15);
   ctx.fillStyle = color;
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, pLbl.x, pLbl.y + labelOffsetY);
+  fillCanvasSubText(ctx, label, pLbl.x, pLbl.y + labelOffsetY - 0.5, baseFont, subFont, 'center');
   ctx.restore();
 }
 
@@ -989,7 +990,7 @@ export const TsChartCanvas: React.FC<TsChartCanvasProps> = ({
               { key: 'isobars', label: isTh ? 'ความดัน P' : 'Isobars P' },
               { key: 'isochores', label: isTh ? 'ความหนาแน่น ρ' : 'Density ρ' },
               { key: 'enthalpyScale', label: isTh ? 'แกนเอนทาลปี h' : 'Enthalpy h' },
-              { key: 'areaShading', label: isTh ? 'พื้นที่ q_L' : 'Area q_L' },
+              { key: 'areaShading', label: isTh ? <>พื้นที่ <Sub base="q" sub="L" /></> : <>Area <Sub base="q" sub="L" /></> },
               { key: 'dimGrid', label: isTh ? 'หรี่ตาราง' : 'Dim Grid' },
             ] as const
           ).map((item) => {

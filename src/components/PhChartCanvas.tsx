@@ -18,6 +18,7 @@ import {
   unitTToSi,
 } from '../lib/refrigerantProps';
 import { Language } from '../i18n/types';
+import { fillCanvasSubText, measureCanvasSubText } from './MathExpr';
 
 export interface PhLayerToggles {
   isotherms: boolean;
@@ -637,23 +638,22 @@ function drawArrowSegment(
   ctx.fill();
 
   if (label) {
-    ctx.font = '700 10px "IBM Plex Mono", monospace';
-    const tw = ctx.measureText(label).width;
+    const baseFont = '700 10px "IBM Plex Mono", monospace';
+    const subFont = '700 7.5px "IBM Plex Mono", monospace';
+    const tw = measureCanvasSubText(ctx, label, baseFont, subFont);
     const isSteep = Math.abs(y2 - y1) > Math.abs(x2 - x1);
     if (isSteep) {
       ctx.fillStyle = 'rgba(255,255,255,0.94)';
-      ctx.fillRect(mx + 8, my - 8, tw + 8, 15);
+      ctx.fillRect(mx + 8, my - 8, tw + 8, 16);
       ctx.fillStyle = color;
-      ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, mx + 12, my - 0.5);
+      fillCanvasSubText(ctx, label, mx + 12, my - 1, baseFont, subFont, 'left');
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fillRect(mx - tw / 2 - 4, my - 19, tw + 8, 14);
+      ctx.fillRect(mx - tw / 2 - 4, my - 20, tw + 8, 15);
       ctx.fillStyle = color;
-      ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, mx, my - 12);
+      fillCanvasSubText(ctx, label, mx, my - 13, baseFont, subFont, 'center');
     }
   }
   ctx.restore();

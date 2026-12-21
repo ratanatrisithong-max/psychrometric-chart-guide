@@ -12,6 +12,7 @@ import { PsychroState, UnitSystem } from '../lib/psychrometrics';
 import { PinnedPoint } from '../lib/urlState';
 import { Language, Translations } from '../i18n/types';
 import { AhuSchematicCard } from './AhuSchematicCard';
+import { Frac, Sub } from './MathExpr';
 
 interface ProcessPanelProps {
   t: Translations;
@@ -194,15 +195,15 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
           </b>
         </div>
         <div className="flex justify-between">
-          <span className="opacity-70">Qs</span>
+          <span className="opacity-70"><Sub base="Q" sub="s" /></span>
           <b>{fmtPower(Math.abs(proc.qs), unit)}</b>
         </div>
         <div className="flex justify-between">
-          <span className="opacity-70">Ql</span>
+          <span className="opacity-70"><Sub base="Q" sub="l" /></span>
           <b>{fmtPower(Math.abs(proc.ql), unit)}</b>
         </div>
         <div className="flex justify-between">
-          <span className="opacity-70">Qt</span>
+          <span className="opacity-70"><Sub base="Q" sub="t" /></span>
           <b className="text-[#006B4E] dark:text-emerald-300">{fmtPower(Math.abs(proc.qt), unit)}</b>
         </div>
         <div className="flex justify-between">
@@ -212,7 +213,7 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
           </b>
         </div>
         <div className="flex justify-between">
-          <span className="opacity-70">ṁ_a</span>
+          <span className="opacity-70"><Sub base="ṁ" sub="a" /></span>
           <b>
             {unit === 'IP'
               ? `${Math.round(proc.massFlow).toLocaleString()} lb/h`
@@ -220,7 +221,7 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
           </b>
         </div>
         <div className="flex justify-between">
-          <span className="opacity-70">ṁ_w</span>
+          <span className="opacity-70"><Sub base="ṁ" sub="w" /></span>
           <b className="text-sky-700 dark:text-sky-300">
             {Math.abs(proc.moistureRate).toFixed(2)} {unit === 'IP' ? 'lb/h' : 'kg/h'}
           </b>
@@ -234,14 +235,20 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
             {flowUnit}
           </b>
         </div>
-        <div className="col-span-2 flex justify-between text-[10.5px]">
-          <span className="opacity-70">Δh/ΔW</span>
+        <div className="col-span-2 flex items-center justify-between text-[10.5px]">
+          <span className="inline-flex items-center opacity-70">
+            <Frac num="Δh" den="ΔW" />
+          </span>
           <b>
-            {proc.dhDw !== null
-              ? unit === 'IP'
-                ? `${Math.round(proc.dhDw)} Btu/lb_w`
-                : `${(proc.dhDw / 1000).toFixed(2)} kJ/g`
-              : '∞ (Sensible)'}
+            {proc.dhDw !== null ? (
+              unit === 'IP' ? (
+                <>{Math.round(proc.dhDw)} Btu/<Sub base="lb" sub="w" /></>
+              ) : (
+                `${(proc.dhDw / 1000).toFixed(2)} kJ/g`
+              )
+            ) : (
+              '∞ (Sensible)'
+            )}
           </b>
         </div>
       </div>
@@ -515,7 +522,9 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
 
             {designSpecMode === 'by_supply_db' ? (
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium">{isTh ? 'อุณหภูมิลมจ่าย (DB_S)' : 'Supply Air DB'}</label>
+                <label className="text-xs font-medium">
+                  {isTh ? <>อุณหภูมิลมจ่าย (<Sub base="DB" sub="S" />)</> : <>Supply Air <Sub base="DB" sub="S" /></>}
+                </label>
                 <div className="flex items-center gap-1">
                   <input
                     type="number"
@@ -742,7 +751,7 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                 {mixInputMode === 'flows' ? (
                   <>
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-medium">q_RA ({isTh ? 'ลมกลับ' : 'Return'})</label>
+                      <label className="text-xs font-medium"><Sub base="q" sub="RA" /> ({isTh ? 'ลมกลับ' : 'Return'})</label>
                       <div className="flex items-center gap-1">
                         <input
                           type="number"
@@ -759,7 +768,7 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-medium">q_OA ({isTh ? 'ลมภายนอก' : 'Outdoor'})</label>
+                      <label className="text-xs font-medium"><Sub base="q" sub="OA" /> ({isTh ? 'ลมภายนอก' : 'Outdoor'})</label>
                       <div className="flex items-center gap-1">
                         <input
                           type="number"

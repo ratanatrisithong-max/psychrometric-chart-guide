@@ -3,6 +3,7 @@ import { ArrowLeftRight, BookMarked, X } from 'lucide-react';
 import { PsychroState, UnitSystem } from '../lib/psychrometrics';
 import { TwoPointProcessMetrics } from '../lib/processes';
 import { Language } from '../i18n/types';
+import { Frac, Pow, Sub } from './MathExpr';
 
 interface ExamFormulaModalProps {
   lang: Language;
@@ -44,89 +45,407 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
       : 'border-slate-300 bg-white text-slate-900'
   }`;
 
-  const psychroItems =
+  interface FormulaCardItem {
+    title: React.ReactNode;
+    key: string;
+    eq: React.ReactNode;
+    live?: React.ReactNode;
+  }
+
+  const psychroItems: FormulaCardItem[] =
     unit === 'IP'
       ? [
           {
+            key: 'p-ip-1',
             title: isTh ? 'เอนทาลปี & อัตราส่วนความชื้น (IP)' : 'Enthalpy & Humidity Ratio (IP)',
-            eq: 'h = 0.240·DB + W·(1061 + 0.444·DB)  [Btu/lb_da]\nW = 0.621945 · Pw / (P - Pw),   W\' (gr/lb) = 7000 · W',
-            live: `h = ${activeState.h.toFixed(2)} Btu/lb  |  W = ${activeState.w.toFixed(5)} lb/lb (${activeState.wDisplay.toFixed(1)} gr/lb)  |  v = ${activeState.v.toFixed(3)} ft³/lb`,
+            eq: (
+              <div className="space-y-2">
+                <div>
+                  h = 0.240·DB + W·(1061 + 0.444·DB) &nbsp;[Btu/<Sub base="lb" sub="da" />]
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span>W = 0.621945 ·</span>
+                  <Frac num={<Sub base="P" sub="w" />} den={<>P − <Sub base="P" sub="w" /></>} />
+                  <span className="ml-2">W&apos; (gr/lb) = 7000 · W</span>
+                </div>
+              </div>
+            ),
+            live: (
+              <>
+                h = {activeState.h.toFixed(2)} Btu/lb &nbsp;|&nbsp; W = {activeState.w.toFixed(5)} lb/lb ({activeState.wDisplay.toFixed(1)} gr/lb) &nbsp;|&nbsp; v = {activeState.v.toFixed(3)} ft³/lb
+              </>
+            ),
           },
           {
-            title: isTh ? 'Standard Air Constants (ตามสไลด์เรียน IP: ρ = 0.075 lb/ft³)' : 'Standard Air Constants (IP: ρ = 0.075 lb/ft³)',
-            eq: 'qs = 1.10 · CFM · Δt   [Btu/hr]   (or 1.08 · CFM · Δt)\nqL = 4840 · CFM · ΔW = 0.68 · CFM · ΔW\'(gr/lb)   [Btu/hr]\nqT = 4.5 · CFM · Δh   [Btu/hr]   |   1 TR = 12,000 Btu/hr\nṁ_w (น้ำกลั่นตัว/เติม) = 4.5 · CFM · ΔW = (CFM / 1556) · ΔW\'  [lb/hr]',
-            live: activeProcess
-              ? `Qs = ${Math.round(Math.abs(activeProcess.qs)).toLocaleString()} | Ql = ${Math.round(Math.abs(activeProcess.ql)).toLocaleString()} | Qt = ${Math.round(Math.abs(activeProcess.qt)).toLocaleString()} Btu/h (${activeProcess.tons.toFixed(2)} TR) | ṁ_w = ${Math.abs(activeProcess.moistureRate).toFixed(2)} lb/h`
-              : '',
+            key: 'p-ip-2',
+            title: isTh ? 'Standard Air Constants (IP: ρ = 0.075 lb/ft³)' : 'Standard Air Constants (IP: ρ = 0.075 lb/ft³)',
+            eq: (
+              <div className="space-y-2">
+                <div>
+                  <Sub base="q" sub="s" /> = 1.10 · CFM · Δt &nbsp;[Btu/hr] &nbsp;(or 1.08 · CFM · Δt)
+                </div>
+                <div>
+                  <Sub base="q" sub="L" /> = 4840 · CFM · ΔW = 0.68 · CFM · ΔW&apos;(gr/lb) &nbsp;[Btu/hr]
+                </div>
+                <div>
+                  <Sub base="q" sub="T" /> = 4.5 · CFM · Δh &nbsp;[Btu/hr] &nbsp;|&nbsp; 1 TR = 12,000 Btu/hr
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  <span><Sub base="ṁ" sub="w" /> (น้ำกลั่นตัว) = 4.5 · CFM · ΔW =</span>
+                  <Frac num="CFM" den="1556" />
+                  <span>· ΔW&apos; &nbsp;[lb/hr]</span>
+                </div>
+              </div>
+            ),
+            live: activeProcess ? (
+              <>
+                <Sub base="Q" sub="s" /> = {Math.round(Math.abs(activeProcess.qs)).toLocaleString()} &nbsp;|&nbsp; <Sub base="Q" sub="l" /> = {Math.round(Math.abs(activeProcess.ql)).toLocaleString()} &nbsp;|&nbsp; <Sub base="Q" sub="t" /> = {Math.round(Math.abs(activeProcess.qt)).toLocaleString()} Btu/h ({activeProcess.tons.toFixed(2)} TR) &nbsp;|&nbsp; <Sub base="ṁ" sub="w" /> = {Math.abs(activeProcess.moistureRate).toFixed(2)} lb/h
+              </>
+            ) : undefined,
           },
           {
+            key: 'p-ip-3',
             title: isTh ? 'การผสมลม, SHR, EST/ADP, Contact & Bypass Factor' : 'Mixing, SHR, EST/ADP, Contact & Bypass Factor',
-            eq: 'T_mix = (T_RA·q_RA + T_OA·q_OA) / (q_RA + q_OA)\nSHR = Qs / Qt  |  CF = (DB₁ - DB₂) / (DB₁ - EST)  |  BF = 1 - CF\nCFM_in = ṁ_a · v₁ / 60  |  CFM_out = ṁ_a · v₂ / 60',
+            eq: (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <Sub base="T" sub="mix" />
+                  <span>=</span>
+                  <Frac
+                    num={<><Sub base="T" sub="RA" />·<Sub base="q" sub="RA" /> + <Sub base="T" sub="OA" />·<Sub base="q" sub="OA" /></>}
+                    den={<><Sub base="q" sub="RA" /> + <Sub base="q" sub="OA" /></>}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center">
+                    SHR = <Frac num={<Sub base="Q" sub="s" />} den={<Sub base="Q" sub="t" />} />
+                  </span>
+                  <span>|</span>
+                  <span className="inline-flex items-center">
+                    CF = <Frac num={<><Sub base="DB" sub="1" /> − <Sub base="DB" sub="2" /></>} den={<><Sub base="DB" sub="1" /> − EST</>} />
+                  </span>
+                  <span>|</span>
+                  <span>BF = 1 − CF</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center">
+                    <Sub base="CFM" sub="in" /> = <Frac num={<><Sub base="ṁ" sub="a" /> · <Sub base="v" sub="1" /></>} den="60" />
+                  </span>
+                  <span>|</span>
+                  <span className="inline-flex items-center">
+                    <Sub base="CFM" sub="out" /> = <Frac num={<><Sub base="ṁ" sub="a" /> · <Sub base="v" sub="2" /></>} den="60" />
+                  </span>
+                </div>
+              </div>
+            ),
             live: activeProcess?.adp
               ? `EST/ADP = ${activeProcess.adp.db.toFixed(1)}°F | CF = ${((activeProcess.contactFactor ?? 0) * 100).toFixed(1)}% | BF = ${((activeProcess.bypassFactor ?? 0) * 100).toFixed(1)}%`
-              : '',
+              : undefined,
           },
         ]
       : [
           {
+            key: 'p-si-1',
             title: isTh ? 'เอนทาลปี & อัตราส่วนความชื้น (SI)' : 'Enthalpy & Humidity Ratio (SI)',
-            eq: 'h = 1.006·DB + W·(2501 + 1.86·DB)  [kJ/kg_da]\nW = 0.621945 · Pw / (P - Pw),   g/kg = 1000 · W',
-            live: `h = ${activeState.h.toFixed(2)} kJ/kg  |  W = ${activeState.w.toFixed(5)} kg/kg (${activeState.wDisplay.toFixed(2)} g/kg)  |  v = ${activeState.v.toFixed(4)} m³/kg`,
+            eq: (
+              <div className="space-y-2">
+                <div>
+                  h = 1.006·DB + W·(2501 + 1.86·DB) &nbsp;[kJ/<Sub base="kg" sub="da" />]
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span>W = 0.621945 ·</span>
+                  <Frac num={<Sub base="P" sub="w" />} den={<>P − <Sub base="P" sub="w" /></>} />
+                  <span className="ml-2">g/kg = 1000 · W</span>
+                </div>
+              </div>
+            ),
+            live: (
+              <>
+                h = {activeState.h.toFixed(2)} kJ/kg &nbsp;|&nbsp; W = {activeState.w.toFixed(5)} kg/kg ({activeState.wDisplay.toFixed(2)} g/kg) &nbsp;|&nbsp; v = {activeState.v.toFixed(4)} m³/kg
+              </>
+            ),
           },
           {
-            title: isTh ? 'Standard Air Constants (ตามสไลด์เรียน SI: ρ = 1.204 kg/m³)' : 'Standard Air Constants (SI: ρ = 1.204 kg/m³)',
-            eq: 'qs = 1.23 · Q(L/s) · Δt   [W]\nqL = 3010 · Q(L/s) · ΔW   [W]\nqT = 1.204 · Q(L/s) · Δh  [W]   |   1 TR = 3,516.85 W = 3.517 kW\nṁ_w (น้ำกลั่นตัว/เติม) = 1.204 · Q(L/s) · ΔW · 3.6  [kg/hr]',
-            live: activeProcess
-              ? `Qs = ${Math.abs(activeProcess.qs).toFixed(2)} kW | Ql = ${Math.abs(activeProcess.ql).toFixed(2)} kW | Qt = ${Math.abs(activeProcess.qt).toFixed(2)} kW (${activeProcess.tons.toFixed(2)} TR) | ṁ_w = ${Math.abs(activeProcess.moistureRate).toFixed(2)} kg/h`
-              : '',
+            key: 'p-si-2',
+            title: isTh ? 'Standard Air Constants (SI: ρ = 1.204 kg/m³)' : 'Standard Air Constants (SI: ρ = 1.204 kg/m³)',
+            eq: (
+              <div className="space-y-2">
+                <div><Sub base="q" sub="s" /> = 1.23 · Q(L/s) · Δt &nbsp;[W]</div>
+                <div><Sub base="q" sub="L" /> = 3010 · Q(L/s) · ΔW &nbsp;[W]</div>
+                <div><Sub base="q" sub="T" /> = 1.204 · Q(L/s) · Δh &nbsp;[W] &nbsp;|&nbsp; 1 TR = 3,516.85 W = 3.517 kW</div>
+                <div><Sub base="ṁ" sub="w" /> (น้ำกลั่นตัว) = 1.204 · Q(L/s) · ΔW · 3.6 &nbsp;[kg/hr]</div>
+              </div>
+            ),
+            live: activeProcess ? (
+              <>
+                <Sub base="Q" sub="s" /> = {Math.abs(activeProcess.qs).toFixed(2)} kW &nbsp;|&nbsp; <Sub base="Q" sub="l" /> = {Math.abs(activeProcess.ql).toFixed(2)} kW &nbsp;|&nbsp; <Sub base="Q" sub="t" /> = {Math.abs(activeProcess.qt).toFixed(2)} kW ({activeProcess.tons.toFixed(2)} TR) &nbsp;|&nbsp; <Sub base="ṁ" sub="w" /> = {Math.abs(activeProcess.moistureRate).toFixed(2)} kg/h
+              </>
+            ) : undefined,
           },
           {
+            key: 'p-si-3',
             title: isTh ? 'การผสมลม, SHR, EST/ADP, Contact & Bypass Factor' : 'Mixing, SHR, EST/ADP, Contact & Bypass Factor',
-            eq: 'T_mix = (T_RA·q_RA + T_OA·q_OA) / (q_RA + q_OA)\nSHR = Qs / Qt  |  CF = (DB₁ - DB₂) / (DB₁ - EST)  |  BF = 1 - CF',
+            eq: (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  <Sub base="T" sub="mix" />
+                  <span>=</span>
+                  <Frac
+                    num={<><Sub base="T" sub="RA" />·<Sub base="q" sub="RA" /> + <Sub base="T" sub="OA" />·<Sub base="q" sub="OA" /></>}
+                    den={<><Sub base="q" sub="RA" /> + <Sub base="q" sub="OA" /></>}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center">
+                    SHR = <Frac num={<Sub base="Q" sub="s" />} den={<Sub base="Q" sub="t" />} />
+                  </span>
+                  <span>|</span>
+                  <span className="inline-flex items-center">
+                    CF = <Frac num={<><Sub base="DB" sub="1" /> − <Sub base="DB" sub="2" /></>} den={<><Sub base="DB" sub="1" /> − EST</>} />
+                  </span>
+                  <span>|</span>
+                  <span>BF = 1 − CF</span>
+                </div>
+              </div>
+            ),
             live: activeProcess?.adp
               ? `EST/ADP = ${activeProcess.adp.db.toFixed(1)}°C | CF = ${((activeProcess.contactFactor ?? 0) * 100).toFixed(1)}% | BF = ${((activeProcess.bypassFactor ?? 0) * 100).toFixed(1)}%`
-              : '',
+              : undefined,
           },
         ];
 
-  const coolingItems = [
+  const coolingItems: FormulaCardItem[] = [
     {
-      title: isTh ? 'ค่าความต้านทานความร้อนรวม (R_T) & U-Factor' : 'Thermal Resistance (R_T) & U-Factor',
-      eq: 'R = L / k  (solid)  |  R = 1 / h  (air film)  |  R_T = R_o + ΣR_i + R_i\nU = 1 / R_T   |   Parallel paths: U_av = a·U_a + b·U_b + ...',
-      live: 'SI Air Films: Ro ≈ 0.03–0.04 (fo=25), Ri ≈ 0.12 (vert, fi=8.33), 0.16 (horiz, fi=6.25) m²·K/W',
+      key: 'c-1',
+      title: isTh ? <>ค่าความต้านทานความร้อนรวม (<Sub base="R" sub="T" />) &amp; U-Factor</> : <>Thermal Resistance (<Sub base="R" sub="T" />) &amp; U-Factor</>,
+      eq: (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center">R = <Frac num="L" den="k" /> (solid)</span>
+            <span>|</span>
+            <span className="inline-flex items-center">R = <Frac num="1" den="h" /> (air film)</span>
+            <span>|</span>
+            <span><Sub base="R" sub="T" /> = <Sub base="R" sub="o" /> + Σ<Sub base="R" sub="i" /> + <Sub base="R" sub="in" /></span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center">U = <Frac num="1" den={<Sub base="R" sub="T" />} /></span>
+            <span>|</span>
+            <span>Parallel: <Sub base="U" sub="av" /> = a·<Sub base="U" sub="a" /> + b·<Sub base="U" sub="b" /> + …</span>
+          </div>
+        </div>
+      ),
+      live: (
+        <>
+          SI Air Films: <Sub base="R" sub="o" /> ≈ 0.03–0.04 (<Sub base="f" sub="o" />=25), <Sub base="R" sub="i" /> ≈ 0.12 (vert, <Sub base="f" sub="i" />=8.33), 0.16 (horiz, <Sub base="f" sub="i" />=6.25) m²·K/W
+        </>
+      ),
     },
     {
-      title: isTh ? 'การนำความร้อนผนัง/หลังคา/กระจก (CLTD_cor)' : 'Conduction Through Exterior Envelope (CLTD_cor)',
-      eq: 'Q = U · A · CLTD_cor   |   t_m = t_o − DR / 2\nSI Opaque: CLTD_cor = (CLTD + LM)·k + (25.5 − t_R) + (t_m − 29.4)\nIP Opaque: CLTD_cor = (CLTD + LM)·k + (78 − t_R) + (t_m − 85)\nGlass: omits LM & k  |  Color k: 0.5 (light roof), 0.65 (light wall), 1.0 (dark)',
-      live: 'Interior partitions/floors: Q = U · A · (t_adjacent − t_room)',
+      key: 'c-2',
+      title: isTh ? <>การนำความร้อนผนัง/หลังคา/กระจก (<Sub base="CLTD" sub="cor" />)</> : <>Conduction Through Exterior Envelope (<Sub base="CLTD" sub="cor" />)</>,
+      eq: (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>Q = U · A · <Sub base="CLTD" sub="cor" /></span>
+            <span>|</span>
+            <span className="inline-flex items-center">
+              <Sub base="t" sub="m" /> = <Sub base="t" sub="o" /> − <Frac num="DR" den="2" />
+            </span>
+          </div>
+          <div>
+            SI Opaque: <Sub base="CLTD" sub="cor" /> = (CLTD + LM)·k + (25.5 − <Sub base="t" sub="R" />) + (<Sub base="t" sub="m" /> − 29.4)
+          </div>
+          <div>
+            IP Opaque: <Sub base="CLTD" sub="cor" /> = (CLTD + LM)·k + (78 − <Sub base="t" sub="R" />) + (<Sub base="t" sub="m" /> − 85)
+          </div>
+          <div>Glass: ตัด LM และ k ออก | Color k: 0.5 (หลังคาสีอ่อน), 0.65 (ผนังสีอ่อน), 1.0 (สีเข้ม)</div>
+        </div>
+      ),
+      live: (
+        <>
+          Interior partitions/floors: Q = U · A · (<Sub base="t" sub="adj" /> − <Sub base="t" sub="room" />)
+        </>
+      ),
     },
     {
+      key: 'c-3',
       title: isTh ? 'รังสีอาทิตย์ผ่านกระจก & กันสาด (SLF)' : 'Solar Radiation Through Glass & Overhang (SLF)',
-      eq: 'Q_solar = A · SC · SHGF · CLF\nOverhang shadow drop: L_shadow = SLF × Overhang_depth\nShaded height = L_shadow − top_gap  →  use North (shaded) SHGF for shaded area',
-      live: '',
+      eq: (
+        <div className="space-y-1.5">
+          <div><Sub base="Q" sub="solar" /> = A · SC · SHGF · CLF</div>
+          <div><Sub base="L" sub="shadow" /> = SLF × P (ระยะยื่นกันสาด)</div>
+          <div><Sub base="H" sub="shaded" /> = <Sub base="L" sub="shadow" /> − d (ระยะห่างขอบบน) → พื้นที่ร่มใช้ SHGF ทิศ N</div>
+        </div>
+      ),
     },
     {
+      key: 'c-4',
       title: isTh ? 'โหลดภายใน (คน / ไฟ / อุปกรณ์), Infiltration & Aircraft Cabin' : 'Internal Loads, Infiltration & Aircraft Cabin',
-      eq: 'People: Qs = N·SHG·CLF,  Ql = N·LHG (Latent NEVER uses CLF!)\nLights: Q = W·F_ul·F_sa·CLF (SI)  |  3.41·W·F_ul·F_sa·CLF (IP)  [F_sa: 1.25 fluor, 1.0 LED/incand]\nInfiltration: Q(L/s) = ACH·V(m³)/3.6  |  CFM = ACH·V(ft³)/60\nAircraft Cabin (14 CFR 25.831): Min OA ≥ 0.55 lb/min per occupant | CLF ≈ 1 | Qs = ṁ·cp·ΔT',
-      live: '',
+      eq: (
+        <div className="space-y-2">
+          <div>
+            People: <Sub base="Q" sub="s" /> = N·SHG·CLF, &nbsp;<Sub base="Q" sub="l" /> = N·LHG (Latent ไม่คูณ CLF!)
+          </div>
+          <div>
+            Lights: Q = W·<Sub base="F" sub="ul" />·<Sub base="F" sub="sa" />·CLF (SI) &nbsp;|&nbsp; 3.41·W·<Sub base="F" sub="ul" />·<Sub base="F" sub="sa" />·CLF (IP)
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center">
+              Infiltration (SI): Q(L/s) = <Frac num="ACH · V(m³)" den="3.6" />
+            </span>
+            <span>|</span>
+            <span className="inline-flex items-center">
+              (IP): CFM = <Frac num="ACH · V(ft³)" den="60" />
+            </span>
+          </div>
+          <div>
+            Aircraft Cabin (14 CFR 25.831): Min OA ≥ 0.55 lb/min·pax | CLF ≈ 1 | <Sub base="Q" sub="s" /> = ṁ·<Sub base="c" sub="p" />·ΔT
+          </div>
+        </div>
+      ),
     },
   ];
 
-  const refrigItems = [
+  const refrigItems: FormulaCardItem[] = [
     {
+      key: 'r-1',
       title: isTh ? 'Carnot & Vapor Compression Cycle (VCC)' : 'Carnot & Vapor Compression Cycle (VCC)',
-      eq: 'COP_Carnot = T_L / (T_H − T_L)   [use absolute K or °R!]\nq_L = h₁ − h₃  |  w_s = h₂ₛ − h₁  |  η_c = w_s / w_c  |  w_c = h₂ − h₁\nCOP = q_L / w_c = Q̇_L / Ẇ_c  |  EER = 3.412 · COP\n% Vapor (Flash gas at evap inlet A) = (h_A − h_f) / (h_g − h_f) × 100%',
-      live: 'ṁ = Q̇_L / (h₁ − h₃)  |  Vol = ṁ·v₁ = ṁ / ρ₁  |  Ẇ_c = Q̇_L / COP',
+      eq: (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center">
+              <Sub base="COP" sub="Carnot" /> = <Frac num={<Sub base="T" sub="L" />} den={<><Sub base="T" sub="H" /> − <Sub base="T" sub="L" /></>} />
+            </span>
+            <span>[ใช้ K หรือ °R!]</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span><Sub base="q" sub="L" /> = <Sub base="h" sub="1" /> − <Sub base="h" sub="3" /></span>
+            <span>|</span>
+            <span><Sub base="w" sub="s" /> = <Sub base="h" sub="2s" /> − <Sub base="h" sub="1" /></span>
+            <span>|</span>
+            <span className="inline-flex items-center">
+              <Sub base="η" sub="c" /> = <Frac num={<Sub base="w" sub="s" />} den={<Sub base="w" sub="c" />} />
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center">
+              COP = <Frac num={<Sub base="q" sub="L" />} den={<Sub base="w" sub="c" />} /> = <Frac num={<Sub base="Q̇" sub="L" />} den={<Sub base="Ẇ" sub="c" />} />
+            </span>
+            <span>|</span>
+            <span>EER = 3.412 · COP</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span>% Vapor (<Sub base="x" sub="4" />) =</span>
+            <Frac num={<><Sub base="h" sub="A" /> − <Sub base="h" sub="f" /></>} den={<><Sub base="h" sub="g" /> − <Sub base="h" sub="f" /></>} />
+            <span>× 100%</span>
+          </div>
+        </div>
+      ),
+      live: (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center">
+            ṁ = <Frac num={<Sub base="Q̇" sub="L" />} den={<><Sub base="h" sub="1" /> − <Sub base="h" sub="3" /></>} />
+          </span>
+          <span>|</span>
+          <span className="inline-flex items-center">
+            Vol = ṁ·<Sub base="v" sub="1" /> = <Frac num="ṁ" den={<Sub base="ρ" sub="1" />} />
+          </span>
+          <span>|</span>
+          <span className="inline-flex items-center">
+            <Sub base="Ẇ" sub="c" /> = <Frac num={<Sub base="Q̇" sub="L" />} den="COP" />
+          </span>
+        </div>
+      ),
     },
     {
+      key: 'r-2',
       title: isTh ? 'Air Cycle Machine / Reversed Brayton (Aircraft ACM)' : 'Air Cycle Machine / Reversed Brayton (Aircraft ACM)',
-      eq: 'T₂ₛ / T₁ = (P_h / P_l)^((γ−1)/γ)   |   T₄ₛ / T₃ = (P_l / P_h)^((γ−1)/γ)   [γ = 1.4]\nT₂,act = T₁ + (T₂ₛ − T₁) / η_c   |   T₄,act = T₃ − η_t·(T₃ − T₄ₛ)\nCOP_ideal = [(P_h / P_l)^((γ−1)/γ) − 1]⁻¹\nCOP_actual = (T₁ − T₄,act) / [(T₂,act − T₁) − (T₃ − T₄,act)]',
-      live: 'All temperatures T₁, T₂, T₃, T₄ MUST be in Kelvin (K = °C + 273.15) or Rankine (°R = °F + 459.67)!',
+      eq: (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <Frac num={<Sub base="T" sub="2s" />} den={<Sub base="T" sub="1" />} />
+              <span>=</span>
+              <Pow
+                base={<>(<Frac num={<Sub base="P" sub="h" />} den={<Sub base="P" sub="l" />} />)</>}
+                exp={<Frac num="γ−1" den="γ" />}
+              />
+            </span>
+            <span>|</span>
+            <span className="inline-flex items-center gap-1">
+              <Frac num={<Sub base="T" sub="4s" />} den={<Sub base="T" sub="3" />} />
+              <span>=</span>
+              <Pow
+                base={<>(<Frac num={<Sub base="P" sub="l" />} den={<Sub base="P" sub="h" />} />)</>}
+                exp={<Frac num="γ−1" den="γ" />}
+              />
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <Sub base="T" sub="2,act" /> = <Sub base="T" sub="1" /> +
+              <Frac num={<><Sub base="T" sub="2s" /> − <Sub base="T" sub="1" /></>} den={<Sub base="η" sub="c" />} />
+            </span>
+            <span>|</span>
+            <span>
+              <Sub base="T" sub="4,act" /> = <Sub base="T" sub="3" /> − <Sub base="η" sub="t" />·(<Sub base="T" sub="3" /> − <Sub base="T" sub="4s" />)
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <Sub base="COP" sub="ideal" /> =
+              <Frac
+                num="1"
+                den={
+                  <span className="inline-flex items-center pt-1.5">
+                    <Pow
+                      base={<>(<Frac num={<Sub base="P" sub="h" />} den={<Sub base="P" sub="l" />} />)</>}
+                      exp={<Frac num="γ−1" den="γ" />}
+                    />
+                    <span className="ml-1">− 1</span>
+                  </span>
+                }
+              />
+            </span>
+            <span>|</span>
+            <span className="inline-flex items-center gap-1">
+              <Sub base="COP" sub="act" /> =
+              <Frac
+                num={<><Sub base="T" sub="1" /> − <Sub base="T" sub="4,act" /></>}
+                den={<>(<Sub base="T" sub="2,act" /> − <Sub base="T" sub="1" />) − (<Sub base="T" sub="3" /> − <Sub base="T" sub="4,act" />)</>}
+              />
+            </span>
+          </div>
+        </div>
+      ),
+      live: (
+        <>
+          อุณหภูมิ <Sub base="T" sub="1" />, <Sub base="T" sub="2" />, <Sub base="T" sub="3" />, <Sub base="T" sub="4" /> ทุกตัวต้องแปลงเป็นเคลวิน (K = °C + 273.15) หรือแรงคิน (°R = °F + 459.67) เสมอ!
+        </>
+      ),
     },
     {
+      key: 'r-3',
       title: isTh ? 'Part-Load Performance (PLR)' : 'Part-Load Performance (PLR)',
-      eq: 'PLR = Q̇_L / Q̇_full   |   Ẇ_full = Q̇_full / COP_rated\nẆ_c = Ẇ_full · (a + b·PLR + c·PLR²)\nReciprocating: (0.02, 1.43, -0.48) | Hermetic: (0.16, 0.32, 0.52) | Centrifugal: (0.05, 0.54, 0.39)',
-      live: '',
+      eq: (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              PLR = <Frac num={<Sub base="Q̇" sub="part" />} den={<Sub base="Q̇" sub="full" />} />
+            </span>
+            <span>|</span>
+            <span className="inline-flex items-center gap-1">
+              <Sub base="Ẇ" sub="full" /> = <Frac num={<Sub base="Q̇" sub="full" />} den={<Sub base="COP" sub="rated" />} />
+            </span>
+          </div>
+          <div>
+            <Sub base="Ẇ" sub="c" /> = <Sub base="Ẇ" sub="full" /> · (a + b·PLR + c·<Sub base="PLR" sup="2" />)
+          </div>
+          <div className="text-[11px] opacity-80">
+            Reciprocating: (0.02, 1.43, −0.48) | Hermetic: (0.16, 0.32, 0.52) | Centrifugal: (0.05, 0.54, 0.39)
+          </div>
+        </div>
+      ),
     },
   ];
 
@@ -137,16 +456,16 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
     { id: 'convert', label: isTh ? 'แปลงหน่วยด่วน' : 'Unit Converter' },
   ];
 
-  const renderCards = (items: Array<{ title: string; eq: string; live: string }>) => (
+  const renderCards = (items: FormulaCardItem[]) => (
     <div className="space-y-2.5">
       {items.map((item) => (
-        <div key={item.title} className={`rounded-xl border p-3 ${cardClass}`}>
+        <div key={item.key} className={`rounded-xl border p-3.5 ${cardClass}`}>
           <div className="text-xs font-bold text-[#006B4E] dark:text-emerald-400">{item.title}</div>
-          <pre className="mt-1 whitespace-pre-wrap font-mono-num text-[11.5px] leading-relaxed">
+          <div className="mt-2 font-mono-num text-[12px] leading-relaxed">
             {item.eq}
-          </pre>
+          </div>
           {item.live && (
-            <div className="mt-1.5 rounded-lg bg-emerald-600/10 px-2.5 py-1.5 font-mono-num text-[11px] font-semibold text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200">
+            <div className="mt-2 rounded-lg bg-emerald-600/10 px-2.5 py-1.5 font-mono-num text-[11px] font-semibold text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200">
               {item.live}
             </div>
           )}
