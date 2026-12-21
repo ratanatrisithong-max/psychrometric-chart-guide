@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, FileText, RotateCcw } from 'lucide-react';
+import { CheckCircle2, FileText, RefreshCw, RotateCcw } from 'lucide-react';
 import {
   CompressorType,
   PLR_COEFFICIENTS,
@@ -7,10 +7,18 @@ import {
   computePartLoad,
   computeVcc,
 } from '../lib/refrigeration';
+import {
+  AutoVccCycleSolution,
+  RefrigerantId,
+  RefrigerantState,
+  solveRefrigerantFromPH,
+  solveVccFromTemperatures,
+} from '../lib/refrigerantProps';
 import { computeAircraftCabinAnalysis } from '../lib/aircraftAtmosphere';
 import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
-import { AcmTsDiagram, VccPhDiagram } from './CycleDiagrams';
+import { AcmTsDiagram } from './CycleDiagrams';
+import { PhChartCanvas } from './PhChartCanvas';
 
 interface RefrigerationWorkspaceProps {
   lang: Language;
@@ -18,9 +26,14 @@ interface RefrigerationWorkspaceProps {
   darkChrome: boolean;
 }
 
-const STORAGE_KEY = 'psychro_refrig_v1';
+const STORAGE_KEY = 'psychro_refrig_v2';
 
 interface SavedRefrigState {
+  unitSaved: UnitSystem;
+  refrigerant: RefrigerantId;
+  autoSyncPh: boolean;
+  superheat: number;
+  subcool: number;
   h1: number;
   h2s: number;
   h3: number;
@@ -57,18 +70,33 @@ interface SavedRefrigState {
   cabinDeltaT: number;
 }
 
-function makeDefaults(isSI: boolean): SavedRefrigState {
+function roundDec(v: number, digits = 2): number {
+  const f = Math.pow(10, digits);
+  return Math.round(v * f) / f;
+}
+
+function makeDefaults(isSI: boolean, refrigerant: RefrigerantId = 'R134a'): SavedRefrigState {
+  const unit: UnitSystem = isSI ? 'SI' : 'IP';
+  const tEvap = isSI ? -15 : 0;
+  const tCond = isSI ? 40 : 100;
+  const vccEtaC = 85;
+  const solved = solveVccFromTemperatures(refrigerant, tEvap, tCond, vccEtaC / 100, unit, 0, 0);
   return {
-    h1: isSI ? 250 : 102.5,
-    h2s: isSI ? 290 : 126.0,
-    h3: isSI ? 100 : 39.5,
-    vccEtaC: 100,
-    vccLoad: isSI ? 10 : 9000,
-    vccRho1: isSI ? 12 : 0.48,
-    tEvap: isSI ? -15 : -20,
-    tCond: isSI ? 40 : 100,
-    hfEvap: '',
-    hgEvap: '',
+    unitSaved: unit,
+    refrigerant,
+    autoSyncPh: true,
+    superheat: 0,
+    subcool: 0,
+    h1: roundDec(solved.s1.h, 2),
+    h2s: roundDec(solved.s2s.h, 2),
+    h3: roundDec(solved.s3.h, 2),
+    vccEtaC,
+    vccLoad: isSI ? 10 : 12000,
+    vccRho1: roundDec(solved.s1.rho, 3),
+    tEvap,
+    tCond,
+    hfEvap: roundDec(solved.hfEvap, 2).toString(),
+    hgEvap: roundDec(solved.hgEvap, 2).toString(),
     acmT1: isSI ? 20 : 68,
     acmT3: isSI ? 50 : 122,
     acmPLow: 100,
@@ -111,13 +139,61 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     const defs = makeDefaults(isSI);
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...defs, ...(JSON.parse(raw) as Partial<SavedRefrigState>) };
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SavedRefrigState>;
+        if (parsed.unitSaved === unit) {
+          return { ...defs, ...parsed };
+        }
+      }
     } catch {
       // ignore
     }
     return defs;
   });
   const [showSteps, setShowSteps] = useState(false);
+  const [inspectedPhState, setInspectedPhState] = useState<RefrigerantState | null>(null);
+
+  // Convert temperatures & re-solve P-h properties smoothly when TopBar unit (IP <-> SI) toggles
+  useEffect(() => {
+    setState((prev) => {
+      if (prev.unitSaved === unit) return prev;
+      const toSI = unit === 'SI';
+      const convT = (t: number) => roundDec(toSI ? ((t - 32) * 5) / 9 : (t * 9) / 5 + 32, 1);
+      const convDt = (dt: number) => roundDec(toSI ? (dt * 5) / 9 : (dt * 9) / 5, 1);
+      const nextTEvap = convT(prev.tEvap);
+      const nextTCond = convT(prev.tCond);
+      const nextSh = convDt(prev.superheat);
+      const nextSc = convDt(prev.subcool);
+      const solved = solveVccFromTemperatures(
+        prev.refrigerant,
+        nextTEvap,
+        nextTCond,
+        prev.vccEtaC / 100,
+        unit,
+        nextSh,
+        nextSc
+      );
+      return {
+        ...prev,
+        unitSaved: unit,
+        tEvap: nextTEvap,
+        tCond: nextTCond,
+        superheat: nextSh,
+        subcool: nextSc,
+        h1: roundDec(solved.s1.h, 2),
+        h2s: roundDec(solved.s2s.h, 2),
+        h3: roundDec(solved.s3.h, 2),
+        vccRho1: roundDec(solved.s1.rho, 3),
+        hfEvap: roundDec(solved.hfEvap, 2).toString(),
+        hgEvap: roundDec(solved.hgEvap, 2).toString(),
+        vccLoad: toSI ? roundDec(prev.vccLoad / 3412.14, 2) : Math.round(prev.vccLoad * 3412.14),
+        acmT1: convT(prev.acmT1),
+        acmT3: convT(prev.acmT3),
+        autoSyncPh: true,
+      };
+    });
+    setInspectedPhState(null);
+  }, [unit]);
 
   // Silent Auto-Save
   useEffect(() => {
@@ -132,9 +208,36 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     setState((prev) => ({ ...prev, [key]: val }));
   };
 
+  /** Pull h1, h2s, h3, rho1, hf, hg directly from the real Refrigerant P-h equation engine */
+  const syncFromPhChart = (
+    override?: Partial<Pick<SavedRefrigState, 'refrigerant' | 'tEvap' | 'tCond' | 'vccEtaC' | 'superheat' | 'subcool'>>
+  ) => {
+    setState((prev) => {
+      const refId = override?.refrigerant ?? prev.refrigerant;
+      const tE = override?.tEvap ?? prev.tEvap;
+      const tC = override?.tCond ?? prev.tCond;
+      const eta = override?.vccEtaC ?? prev.vccEtaC;
+      const sh = override?.superheat ?? prev.superheat;
+      const sc = override?.subcool ?? prev.subcool;
+      const solved = solveVccFromTemperatures(refId, tE, tC, eta / 100, unit, sh, sc);
+      return {
+        ...prev,
+        ...override,
+        autoSyncPh: true,
+        h1: roundDec(solved.s1.h, 2),
+        h2s: roundDec(solved.s2s.h, 2),
+        h3: roundDec(solved.s3.h, 2),
+        vccRho1: roundDec(solved.s1.rho, 3),
+        hfEvap: roundDec(solved.hfEvap, 2).toString(),
+        hgEvap: roundDec(solved.hgEvap, 2).toString(),
+      };
+    });
+  };
+
   const handleReset = () => {
-    const defs = makeDefaults(isSI);
+    const defs = makeDefaults(isSI, state.refrigerant);
     setState(defs);
+    setInspectedPhState(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -251,6 +354,38 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     ]
   );
 
+  const phAutoCycle = useMemo(
+    () =>
+      solveVccFromTemperatures(
+        state.refrigerant,
+        state.tEvap,
+        state.tCond,
+        state.vccEtaC / 100,
+        unit,
+        state.superheat,
+        state.subcool
+      ),
+    [state.refrigerant, state.tEvap, state.tCond, state.vccEtaC, unit, state.superheat, state.subcool]
+  );
+
+  // Displayed cycle on the P-h chart always reflects user's active h1, h2s, h2_actual, h3 at pEvap / pCond!
+  const displayedPhCycle: AutoVccCycleSolution = useMemo(() => {
+    if (state.autoSyncPh) return phAutoCycle;
+    const s1 = solveRefrigerantFromPH(state.refrigerant, phAutoCycle.pEvap, state.h1, unit);
+    const s2s = solveRefrigerantFromPH(state.refrigerant, phAutoCycle.pCond, state.h2s, unit);
+    const s2 = solveRefrigerantFromPH(state.refrigerant, phAutoCycle.pCond, vccResult.h2Actual, unit);
+    const s3 = solveRefrigerantFromPH(state.refrigerant, phAutoCycle.pCond, state.h3, unit);
+    const s4 = solveRefrigerantFromPH(state.refrigerant, phAutoCycle.pEvap, state.h3, unit);
+    return {
+      ...phAutoCycle,
+      s1,
+      s2s,
+      s2,
+      s3,
+      s4,
+    };
+  }, [state.autoSyncPh, phAutoCycle, state.refrigerant, state.h1, state.h2s, state.h3, vccResult.h2Actual, unit]);
+
   const cardBg = 'studio-card rounded-xl';
   const inpBase =
     'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
@@ -261,6 +396,27 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const n = parseFloat(e.target.value);
       if (!Number.isNaN(n)) patch(key, n as SavedRefrigState[K]);
+    };
+
+  const manualVccPatch =
+    <K extends 'h1' | 'h2s' | 'h3' | 'vccRho1'>(key: K) =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const n = parseFloat(e.target.value);
+      if (!Number.isNaN(n)) {
+        setState((prev) => ({ ...prev, autoSyncPh: false, [key]: n }));
+      }
+    };
+
+  const cycleTempPatch =
+    (key: 'tEvap' | 'tCond' | 'superheat' | 'subcool') =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const n = parseFloat(e.target.value);
+      if (Number.isNaN(n)) return;
+      if (state.autoSyncPh) {
+        syncFromPhChart({ [key]: n });
+      } else {
+        patch(key, n);
+      }
     };
 
   return (
@@ -361,107 +517,166 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
         </section>
       )}
 
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* CARD 01: Vapor Compression Cycle (VCC) + Live P-h Diagram */}
-        <section className={`p-4 sm:p-5 ${cardBg}`}>
-          <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
-            <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
-              01
-            </span>
-            <h3 className="text-sm font-bold">
-              {isTh
-                ? 'วัฏจักรอัดไอ (Vapor Compression Cycle — P-h Chart)'
-                : 'Vapor Compression Cycle (P-h Analysis)'}
-            </h3>
+      {/* TOP HERO ROW: Real High-DPI Interactive P-h Chart + Live VCC Panel (Matching Tab 01 Psychrometric Layout!) */}
+      <div className="mx-auto mb-4 grid max-w-7xl grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="xl:col-span-8">
+          <PhChartCanvas
+            lang={lang}
+            unit={unit}
+            darkChrome={darkChrome}
+            refrigerant={state.refrigerant}
+            onRefrigerantChange={(r) => {
+              setInspectedPhState(null);
+              syncFromPhChart({ refrigerant: r });
+            }}
+            cycle={displayedPhCycle}
+            inspectedState={inspectedPhState}
+            onSelectPoint={(st) => setInspectedPhState(st)}
+          />
+        </div>
+
+        {/* CARD 01: Vapor Compression Cycle (VCC) Controls & Live Readouts */}
+        <section className={`flex flex-col justify-between p-4 xl:col-span-4 ${cardBg}`}>
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ece7dc] pb-2 dark:border-[#252d29]">
+              <div className="flex items-center gap-2">
+                <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#0f4c3a] dark:bg-[#212b26] dark:text-[#6ee7b7]">
+                  01
+                </span>
+                <h3 className="text-sm font-bold">
+                  {isTh ? 'วัฏจักรอัดไอ (VCC)' : 'Vapor Compression Cycle'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => syncFromPhChart()}
+                title={isTh ? 'ดึงค่า h₁, h₂ₛ, h₃, ρ₁ จากแผนภูมิ P-h ตาม T_E และ T_C' : 'Auto-fill h₁, h₂ₛ, h₃, ρ₁ from P-h chart'}
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-bold transition-colors ${
+                  state.autoSyncPh
+                    ? 'border-[#0f4c3a]/30 bg-[#edf4f0] text-[#0f4c3a] dark:border-[#2e9e79]/40 dark:bg-[#192822] dark:text-[#6ee7b7]'
+                    : 'border-[#c2591a] bg-[#c2591a] text-white hover:bg-[#a64a13]'
+                }`}
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>
+                  {state.autoSyncPh
+                    ? isTh ? 'ซิงก์กราฟ P–h' : 'P–h Synced'
+                    : isTh ? 'ดึงค่าจากกราฟ P–h' : 'Sync from P–h'}
+                </span>
+              </button>
+            </div>
+
+            {/* Operating Conditions (T_E, T_C, Superheat, Subcool) */}
+            <div className="mb-2.5 grid grid-cols-2 gap-2 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]">T_E ({tempUnit})</span>
+                <input type="number" step={1} value={state.tEvap} onChange={cycleTempPatch('tEvap')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]">T_C ({tempUnit})</span>
+                <input type="number" step={1} value={state.tCond} onChange={cycleTempPatch('tCond')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="opacity-75">Superheat ΔT</span>
+                <input type="number" min={0} step={1} value={state.superheat} onChange={cycleTempPatch('superheat')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="opacity-75">Subcool ΔT</span>
+                <input type="number" min={0} step={1} value={state.subcool} onChange={cycleTempPatch('subcool')} className={`w-20 ${inpBase}`} />
+              </div>
+            </div>
+
+            {/* Pressure Strip from Chart */}
+            <div className="mb-2.5 flex items-center justify-between rounded-md border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-1 font-mono-num text-[10.5px] dark:border-[#27302c] dark:bg-[#131715]">
+              <span>
+                P_E = <b>{phAutoCycle.pEvap.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
+              </span>
+              <span>
+                P_C = <b>{phAutoCycle.pCond.toFixed(1)}</b> {isSI ? 'kPa' : 'psia'}
+              </span>
+              <span className="opacity-75">
+                r_p = <b>{(phAutoCycle.pCond / Math.max(0.01, phAutoCycle.pEvap)).toFixed(2)}</b>
+              </span>
+            </div>
+
+            {/* Direct Enthalpy / Efficiency / Load Inputs (Editable for Exam Overrides!) */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span>h₁ ({hUnit})</span>
+                <input type="number" step={0.5} value={state.h1} onChange={manualVccPatch('h1')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>h₂ₛ ({hUnit})</span>
+                <input type="number" step={0.5} value={state.h2s} onChange={manualVccPatch('h2s')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>h₃ = h₄</span>
+                <input type="number" step={0.5} value={state.h3} onChange={manualVccPatch('h3')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>η_c (%)</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={state.vccEtaC}
+                  onChange={numPatch('vccEtaC')}
+                  className={`w-20 ${inpBase}`}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>Q̇_L ({loadUnit})</span>
+                <input type="number" min={0} step={isSI ? 1 : 500} value={state.vccLoad} onChange={numPatch('vccLoad')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span>ρ₁ ({isSI ? 'kg/m³' : 'lb/ft³'})</span>
+                <input type="number" min={0.01} step={0.05} value={state.vccRho1} onChange={manualVccPatch('vccRho1')} className={`w-20 ${inpBase}`} />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="opacity-70">h_f (Evap)</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="auto"
+                  value={state.hfEvap}
+                  onChange={(e) => setState((prev) => ({ ...prev, autoSyncPh: false, hfEvap: e.target.value }))}
+                  className={`w-20 ${inpBase}`}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-1">
+                <span className="opacity-70">h_g (Evap)</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="auto"
+                  value={state.hgEvap}
+                  onChange={(e) => setState((prev) => ({ ...prev, autoSyncPh: false, hgEvap: e.target.value }))}
+                  className={`w-20 ${inpBase}`}
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="flex items-center justify-between gap-1">
-              <span>h₁ (Evap Exit, {hUnit})</span>
-              <input type="number" step={0.5} value={state.h1} onChange={numPatch('h1')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>h₂ₛ (Comp Exit, {hUnit})</span>
-              <input type="number" step={0.5} value={state.h2s} onChange={numPatch('h2s')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>h₃ = h₄ (Cond Exit)</span>
-              <input type="number" step={0.5} value={state.h3} onChange={numPatch('h3')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>η_c ({isTh ? 'คอมเพรสเซอร์ %' : 'Comp η_c %'})</span>
-              <input type="number" min={10} max={100} step={1} value={state.vccEtaC} onChange={numPatch('vccEtaC')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>Q̇_L ({loadUnit})</span>
-              <input type="number" min={0} step={100} value={state.vccLoad} onChange={numPatch('vccLoad')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>ρ₁ ({isSI ? 'kg/m³' : 'lb/ft³'})</span>
-              <input type="number" min={0.01} step={0.05} value={state.vccRho1} onChange={numPatch('vccRho1')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>T_E ({tempUnit}, Carnot)</span>
-              <input type="number" step={1} value={state.tEvap} onChange={numPatch('tEvap')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>T_C ({tempUnit}, Carnot)</span>
-              <input type="number" step={1} value={state.tCond} onChange={numPatch('tCond')} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="opacity-75">h_f (Evap, %Vapor)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="optional"
-                value={state.hfEvap}
-                onChange={(e) => patch('hfEvap', e.target.value)}
-                className={inp}
-              />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span className="opacity-75">h_g (Evap, %Vapor)</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="optional"
-                value={state.hgEvap}
-                onChange={(e) => patch('hgEvap', e.target.value)}
-                className={inp}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3">
-            <VccPhDiagram
-              unit={unit}
-              darkChrome={darkChrome}
-              h1={state.h1}
-              h2s={state.h2s}
-              h3={state.h3}
-              vcc={vccResult}
-            />
-          </div>
-
-          <div className="studio-tray mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 font-mono-num text-xs dark:border-l-[#34d399]">
+          <div className="studio-tray mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border-l-2 border-l-[#0f4c3a] p-3 font-mono-num text-[11.5px] dark:border-l-[#34d399]">
             <div className="flex justify-between">
-              <span className="opacity-70">q_L = h₁ - h₄</span>
-              <b>{vccResult.qL.toFixed(2)} {hUnit}</b>
+              <span className="opacity-70">q_L = h₁−h₄</span>
+              <b>{vccResult.qL.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">w_c (Actual)</span>
-              <b>{vccResult.wActual.toFixed(2)} {hUnit}</b>
+              <span className="opacity-70">w_c (Act)</span>
+              <b>{vccResult.wActual.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">h₂ (Actual)</span>
-              <b>{vccResult.h2Actual.toFixed(2)} {hUnit}</b>
+              <span className="opacity-70">h₂ (Act)</span>
+              <b>{vccResult.h2Actual.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">q_H = h₂ - h₃</span>
-              <b>{vccResult.qH.toFixed(2)} {hUnit}</b>
+              <span className="opacity-70">q_H = h₂−h₃</span>
+              <b>{vccResult.qH.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">COP (Actual)</span>
+              <span className="opacity-70">COP (Act)</span>
               <b className="text-[#0f4c3a] dark:text-[#6ee7b7]">{vccResult.cop.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
@@ -469,19 +684,19 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <b>{vccResult.copCarnot !== null ? vccResult.copCarnot.toFixed(2) : '—'}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">EER (Btu/W·h)</span>
+              <span className="opacity-70">EER</span>
               <b>{vccResult.eer.toFixed(2)}</b>
             </div>
             <div className="flex justify-between">
-              <span className="opacity-70">% Vapor (x₄)</span>
+              <span className="opacity-70">% Vapor x₄</span>
               <b>{vccResult.vaporFractionPercent !== null ? `${vccResult.vaporFractionPercent.toFixed(1)}%` : '—'}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 dark:border-[#2a332e]">
-              <span className="opacity-70">ṁ = Q̇_L / q_L</span>
+              <span className="opacity-70">ṁ</span>
               <b>{vccResult.massFlow.toFixed(2)} {isSI ? 'kg/s' : 'lb/hr'}</b>
             </div>
             <div className="flex justify-between border-t border-[#e3ded2] pt-1.5 dark:border-[#2a332e]">
-              <span className="opacity-70">Vol = ṁ / ρ₁</span>
+              <span className="opacity-70">Vol</span>
               <b>{vccResult.volumeFlow.toFixed(2)} {isSI ? 'm³/s' : 'ft³/hr'}</b>
             </div>
             <div className="col-span-2 flex justify-between font-bold text-[#c2591a] dark:text-[#e58344]">
@@ -493,9 +708,13 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             </div>
           </div>
         </section>
+      </div>
+
+      {/* LOWER GRID: ACM, PLR & Ch. 1 ISA/Pressurization */}
+      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 lg:grid-cols-2">
 
         {/* CARD 02: Aircraft Air Cycle Machine / Reversed Brayton Cycle (ACM) + Live T-s Diagram */}
-        <section className={`p-4 sm:p-5 ${cardBg}`}>
+        <section className={`p-4 sm:p-5 lg:col-span-2 ${cardBg}`}>
           <div className="mb-3.5 flex items-center gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
             <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
               02
@@ -507,7 +726,9 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div className="flex items-center justify-between gap-1">
               <span>T₁ (Comp In, {tempUnit})</span>
               <input type="number" step={1} value={state.acmT1} onChange={numPatch('acmT1')} className={inp} />
@@ -542,11 +763,7 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="mt-3">
-            <AcmTsDiagram unit={unit} darkChrome={darkChrome} acm={acmResult} />
-          </div>
-
-          <div className="studio-tray mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
+              <div className="studio-tray mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
             <div className="flex justify-between">
               <span className="opacity-70">r_p = P_h / P_l</span>
               <b>{acmResult.pressureRatio.toFixed(3)}</b>
@@ -587,12 +804,19 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <span>COP_actual</span>
               <span>{acmResult.copActual.toFixed(3)}</span>
             </div>
-            {acmResult.massFlow !== null && (
-              <div className="col-span-2 flex justify-between font-semibold">
-                <span>ṁ = Q̇_L / q_L</span>
-                <span>{acmResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</span>
+                {acmResult.massFlow !== null && (
+                  <div className="col-span-2 flex justify-between font-semibold">
+                    <span>ṁ = Q̇_L / q_L</span>
+                    <span>{acmResult.massFlow.toFixed(3)} {isSI ? 'kg/s' : 'lb/hr'}</span>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+            <div className="flex items-center lg:col-span-5">
+              <div className="w-full">
+                <AcmTsDiagram unit={unit} darkChrome={darkChrome} acm={acmResult} />
+              </div>
+            </div>
           </div>
         </section>
 
