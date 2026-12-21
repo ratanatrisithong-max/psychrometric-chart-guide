@@ -24,16 +24,23 @@ interface CoolingLoadWorkspaceProps {
   }) => void;
 }
 
-const COOLING_STORAGE_KEY = 'psychro_cooling_v1';
+const COOLING_STORAGE_KEY = 'psychro_cooling_v2';
+
+export interface ConductionSurfaceItem {
+  id: string;
+  name: string;
+  surfaceType: 'opaque' | 'glass';
+  u: number;
+  area: number;
+  cltdTable: number;
+  lm: number;
+  colorK: number;
+}
 
 interface SavedCoolingSnapshot {
   layers: WallLayer[];
-  surfaceType: 'opaque' | 'glass';
-  condU: number;
-  condArea: number;
-  cltdTable: number;
-  cltdLm: number;
-  colorK: number;
+  surfaces: ConductionSurfaceItem[];
+  activeSurfaceId: string;
   tRoom: number;
   tOutMax: number;
   dailyRange: number;
@@ -66,6 +73,31 @@ interface SavedCoolingSnapshot {
   deltaW: number;
   fanPct: number;
   supplyDeltaT: number;
+}
+
+function makeDefaultSurfaces(isSI: boolean): ConductionSurfaceItem[] {
+  return [
+    {
+      id: 'wall-1',
+      name: 'ผนัง/หลังคา #1',
+      surfaceType: 'opaque',
+      u: isSI ? 3.03 : 0.53,
+      area: 24,
+      cltdTable: 15,
+      lm: -0.5,
+      colorK: 1.0,
+    },
+    {
+      id: 'glass-1',
+      name: 'กระจก #1',
+      surfaceType: 'glass',
+      u: isSI ? 5.9 : 1.04,
+      area: 0,
+      cltdTable: 8,
+      lm: 0,
+      colorK: 1.0,
+    },
+  ];
 }
 
 function loadSavedCooling(): Partial<SavedCoolingSnapshot> {
@@ -107,36 +139,100 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
   const uResult = useMemo(() => computeUFactor(layers), [layers]);
 
-  // --- 2. Conduction (CLTDc) & Partition ---
-  const [surfaceType, setSurfaceType] = useState<'opaque' | 'glass'>(saved.surfaceType ?? 'opaque');
-  const [condU, setCondU] = useState<number>(saved.condU ?? 3.03);
-  const [condArea, setCondArea] = useState<number>(saved.condArea ?? 24);
-  const [cltdTable, setCltdTable] = useState<number>(saved.cltdTable ?? 15);
-  const [cltdLm, setCltdLm] = useState<number>(saved.cltdLm ?? 0);
-  const [colorK, setColorK] = useState<number>(saved.colorK ?? 1.0);
+  // --- 2. Multi-Surface Conduction (CLTDc) — Stores Wall, Roof & Glass simultaneously & sums all! ---
+  const [surfaces, setSurfaces] = useState<ConductionSurfaceItem[]>(() =>
+    saved.surfaces && saved.surfaces.length > 0 ? saved.surfaces : makeDefaultSurfaces(isSI)
+  );
+  const [activeSurfaceId, setActiveSurfaceId] = useState<string>(() =>
+    saved.activeSurfaceId && saved.surfaces?.some((s) => s.id === saved.activeSurfaceId)
+      ? saved.activeSurfaceId
+      : (saved.surfaces?.[0]?.id ?? 'wall-1')
+  );
   const [tRoom, setTRoom] = useState<number>(saved.tRoom ?? (isSI ? 25 : 75));
   const [tOutMax, setTOutMax] = useState<number>(saved.tOutMax ?? (isSI ? 35 : 95));
   const [dailyRange, setDailyRange] = useState<number>(saved.dailyRange ?? (isSI ? 8 : 16));
 
-  // Additional partition / glass / roof conduction items the user accumulates
+  // Optional manual extra conduction (e.g., interior partition U*A*ΔT)
   const [extraConduction, setExtraConduction] = useState<number>(saved.extraConduction ?? 0);
 
-  const cltdResult = useMemo(
+  const surfaceResults = useMemo(
     () =>
-      computeCltdConduction({
-        unit,
-        surfaceType,
-        u: condU,
-        area: condArea,
-        cltdTable,
-        lm: cltdLm,
-        colorK,
-        roomTemp: tRoom,
-        outdoorMaxTemp: tOutMax,
-        dailyRange,
-      }),
-    [unit, surfaceType, condU, condArea, cltdTable, cltdLm, colorK, tRoom, tOutMax, dailyRange]
+      surfaces.map((surf) => ({
+        item: surf,
+        res: computeCltdConduction({
+          unit,
+          surfaceType: surf.surfaceType,
+          u: surf.u,
+          area: surf.area,
+          cltdTable: surf.cltdTable,
+          lm: surf.lm,
+          colorK: surf.colorK,
+          roomTemp: tRoom,
+          outdoorMaxTemp: tOutMax,
+          dailyRange,
+        }),
+      })),
+    [surfaces, unit, tRoom, tOutMax, dailyRange]
   );
+
+  const activeSurfaceEntry =
+    surfaceResults.find((e) => e.item.id === activeSurfaceId) ?? surfaceResults[0];
+  const activeSurface = activeSurfaceEntry.item;
+  const cltdResult = activeSurfaceEntry.res;
+
+  const totalSurfacesConduction = useMemo(
+    () => surfaceResults.reduce((sum, e) => sum + Math.max(0, e.res.load), 0),
+    [surfaceResults]
+  );
+
+  const patchActiveSurface = <K extends keyof ConductionSurfaceItem>(
+    key: K,
+    val: ConductionSurfaceItem[K]
+  ) => {
+    setSurfaces((prev) =>
+      prev.map((s) => (s.id === activeSurface.id ? { ...s, [key]: val } : s))
+    );
+  };
+
+  const addSurface = (type: 'opaque' | 'glass') => {
+    const countOfType = surfaces.filter((s) => s.surfaceType === type).length + 1;
+    const id = `${type}-${Date.now()}`;
+    const newItem: ConductionSurfaceItem =
+      type === 'opaque'
+        ? {
+            id,
+            name: isTh ? `ผนัง/หลังคา #${countOfType}` : `Wall/Roof #${countOfType}`,
+            surfaceType: 'opaque',
+            u: isSI ? 3.03 : 0.53,
+            area: 0,
+            cltdTable: 15,
+            lm: 0,
+            colorK: 1.0,
+          }
+        : {
+            id,
+            name: isTh ? `กระจก #${countOfType}` : `Glass #${countOfType}`,
+            surfaceType: 'glass',
+            u: isSI ? 5.9 : 1.04,
+            area: 0,
+            cltdTable: 8,
+            lm: 0,
+            colorK: 1.0,
+          };
+    setSurfaces((prev) => [...prev, newItem]);
+    setActiveSurfaceId(id);
+  };
+
+  const removeSurface = (id: string) => {
+    if (surfaces.length <= 1) return;
+    setSurfaces((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      if (activeSurfaceId === id && next[0]) {
+        setActiveSurfaceId(next[0].id);
+      }
+      return next;
+    });
+  };
 
   // --- 3. Solar Gain + Overhang Shading (SLF) ---
   const [winWidth, setWinWidth] = useState<number>(saved.winWidth ?? 3);
@@ -195,12 +291,8 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   useEffect(() => {
     const snap: SavedCoolingSnapshot = {
       layers,
-      surfaceType,
-      condU,
-      condArea,
-      cltdTable,
-      cltdLm,
-      colorK,
+      surfaces,
+      activeSurfaceId,
       tRoom,
       tOutMax,
       dailyRange,
@@ -241,12 +333,8 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
     }
   }, [
     layers,
-    surfaceType,
-    condU,
-    condArea,
-    cltdTable,
-    cltdLm,
-    colorK,
+    surfaces,
+    activeSurfaceId,
     tRoom,
     tOutMax,
     dailyRange,
@@ -283,12 +371,9 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
   const handleResetAll = () => {
     setLayers(defaultLayers);
-    setSurfaceType('opaque');
-    setCondU(3.03);
-    setCondArea(24);
-    setCltdTable(15);
-    setCltdLm(0);
-    setColorK(1.0);
+    const defs = makeDefaultSurfaces(isSI);
+    setSurfaces(defs);
+    setActiveSurfaceId(defs[0].id);
     setTRoom(isSI ? 25 : 75);
     setTOutMax(isSI ? 35 : 95);
     setDailyRange(isSI ? 8 : 16);
@@ -329,13 +414,54 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
     }
   };
 
-  // Apply 1-click values transferred from Reference Tables tab
+  // Apply 1-click values transferred from Reference Tables tab (routes cleanly to matching Wall vs Glass surface without overwriting the other!)
   useEffect(() => {
     if (!tableTransfer) return;
-    if (tableTransfer.surfaceType !== undefined) setSurfaceType(tableTransfer.surfaceType);
-    if (tableTransfer.condU !== undefined) setCondU(tableTransfer.condU);
-    if (tableTransfer.cltdTable !== undefined) setCltdTable(tableTransfer.cltdTable);
-    if (tableTransfer.cltdLm !== undefined) setCltdLm(tableTransfer.cltdLm);
+    if (
+      tableTransfer.surfaceType !== undefined ||
+      tableTransfer.condU !== undefined ||
+      tableTransfer.cltdTable !== undefined ||
+      tableTransfer.cltdLm !== undefined
+    ) {
+      const targetType: 'opaque' | 'glass' =
+        tableTransfer.surfaceType ??
+        (tableTransfer.cltdLm !== undefined ? 'opaque' : activeSurface.surfaceType);
+
+      setSurfaces((prev) => {
+        const currentIsMatch = prev.find(
+          (s) => s.id === activeSurfaceId && s.surfaceType === targetType
+        );
+        const match = currentIsMatch ?? prev.find((s) => s.surfaceType === targetType);
+        if (match) {
+          setActiveSurfaceId(match.id);
+          return prev.map((s) =>
+            s.id === match.id
+              ? {
+                  ...s,
+                  ...(tableTransfer.condU !== undefined ? { u: tableTransfer.condU } : {}),
+                  ...(tableTransfer.cltdTable !== undefined ? { cltdTable: tableTransfer.cltdTable } : {}),
+                  ...(tableTransfer.cltdLm !== undefined ? { lm: tableTransfer.cltdLm } : {}),
+                }
+              : s
+          );
+        }
+        const newId = `${targetType}-${Date.now()}`;
+        setActiveSurfaceId(newId);
+        return [
+          ...prev,
+          {
+            id: newId,
+            name: targetType === 'glass' ? 'กระจก #1' : 'ผนัง/หลังคา #1',
+            surfaceType: targetType,
+            u: tableTransfer.condU ?? (targetType === 'glass' ? 5.9 : 3.03),
+            area: targetType === 'glass' ? 6 : 24,
+            cltdTable: tableTransfer.cltdTable ?? (targetType === 'glass' ? 8 : 15),
+            lm: tableTransfer.cltdLm ?? 0,
+            colorK: 1.0,
+          },
+        ];
+      });
+    }
     if (tableTransfer.tOutMax !== undefined) setTOutMax(tableTransfer.tOutMax);
     if (tableTransfer.dailyRange !== undefined) setDailyRange(tableTransfer.dailyRange);
     if (tableTransfer.sc !== undefined) setSc(tableTransfer.sc);
@@ -352,7 +478,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
     () =>
       computeRoomCoilRollup({
         unit,
-        conductionSensible: Math.max(0, cltdResult.load) + extraConduction,
+        conductionSensible: totalSurfacesConduction + extraConduction,
         solarSensible: solarResult.qTotal,
         peopleCount,
         peopleShg,
@@ -375,7 +501,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
       }),
     [
       unit,
-      cltdResult.load,
+      totalSurfacesConduction,
       extraConduction,
       solarResult.qTotal,
       peopleCount,
@@ -472,17 +598,21 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
             <div className="studio-tray rounded-lg p-3">
               <div className="mb-1 font-sans text-xs font-bold text-[#c2591a] dark:text-[#e58344]">
-                02. Conduction ({surfaceType === 'opaque' ? 'Wall / Roof' : 'Glass'})
+                02. Conduction ({surfaceResults.length} {isTh ? 'พื้นผิวรวมกัน' : 'Surfaces Combined'})
               </div>
               <div>
                 t_m = t_o − DR/2 = {tOutMax} − {dailyRange}/2 = <b>{cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}</b>
               </div>
-              <div>
-                CLTD_cor = {surfaceType === 'opaque' ? `(${cltdTable} + (${cltdLm}))×${colorK}` : `${cltdTable}`} + ({isSI ? '25.5' : '78'} − {tRoom}) + ({cltdResult.meanOutdoorTemp.toFixed(1)} − {isSI ? '29.4' : '85'}) = <b>{cltdResult.cltdCorrected.toFixed(2)} {isSI ? 'K' : '°F'}</b>
-              </div>
-              <div>
-                Q_cond = U·A·CLTD_c = {condU} × {condArea} × {cltdResult.cltdCorrected.toFixed(2)} = <b>{Math.round(cltdResult.load).toLocaleString()} {powerUnit}</b>
-                {extraConduction > 0 && ` (+ ${extraConduction.toLocaleString()} extra)`}
+              {surfaceResults
+                .filter((e) => e.item.area > 0)
+                .map(({ item, res }) => (
+                  <div key={item.id}>
+                    <b>{item.name}</b>: CLTD_c = {item.surfaceType === 'opaque' ? `(${item.cltdTable}+(${item.lm}))×${item.colorK}` : `${item.cltdTable}`} + ({isSI ? '25.5' : '78'}−{tRoom}) + ({res.meanOutdoorTemp.toFixed(1)}−{isSI ? '29.4' : '85'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
+                  </div>
+                ))}
+              <div className="mt-1 border-t border-[#e3ded2] pt-1 dark:border-[#2a332e]">
+                ΣQ_cond = <b>{Math.round(totalSurfacesConduction + extraConduction).toLocaleString()} {powerUnit}</b>
+                {extraConduction > 0 && ` (รวม extra ${extraConduction.toLocaleString()})`}
               </div>
             </div>
 
@@ -709,18 +839,18 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setCondU(Number(uResult.uFactor.toFixed(3)))}
+              onClick={() => patchActiveSurface('u', Number(uResult.uFactor.toFixed(3)))}
               className="inline-flex items-center gap-1 rounded-lg border border-[#0f4c3a]/30 bg-[#edf4f0] px-2.5 py-1.5 text-xs font-semibold text-[#0f4c3a] transition-colors hover:bg-[#dfece5] dark:border-[#2e9e79]/40 dark:bg-[#1d2b25] dark:text-[#6ee7b7]"
             >
-              <span>{isTh ? 'ส่งค่า U ไปช่อง CLTD' : 'Use U in CLTD'}</span>
+              <span>{isTh ? `ส่งค่า U ไปยัง "${activeSurface.name}"` : `Use U in "${activeSurface.name}"`}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </section>
 
-        {/* CARD 2: Conduction (CLTD_cor) */}
+        {/* CARD 2: Multi-Surface Conduction (CLTD_cor — Wall, Roof & Glass Stored Separately & Summed!) */}
         <section className={`p-4 sm:p-5 ${cardBg}`}>
-          <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ece7dc] pb-2.5 dark:border-[#252d29]">
             <div className="flex items-center gap-2">
               <span className="rounded bg-[#f2eee6] px-1.5 py-0.5 font-mono-num text-[10.5px] font-bold text-[#c2591a] dark:bg-[#2a211c] dark:text-[#e58344]">
                 02
@@ -729,75 +859,184 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 {isTh ? 'การนำความร้อนผนัง/หลังคา/กระจก (CLTD_cor)' : 'Exterior Conduction (CLTD_cor)'}
               </h3>
             </div>
-            <div
-              className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
-                darkChrome ? 'border-[#28302c] bg-[#101312]' : 'border-[#e3ded2] bg-[#f4f1ea]'
-              }`}
-            >
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setSurfaceType('opaque')}
-                className={`rounded-md px-2 py-0.5 ${
-                  surfaceType === 'opaque'
-                    ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
-                    : 'opacity-70'
-                }`}
+                onClick={() => addSurface('opaque')}
+                className="inline-flex items-center gap-1 rounded-md border border-[#0f4c3a]/30 bg-[#edf4f0] px-2 py-0.5 text-[11px] font-semibold text-[#0f4c3a] hover:bg-[#dfece5] dark:border-[#2e9e79]/40 dark:bg-[#192822] dark:text-[#6ee7b7]"
               >
-                {isTh ? 'ผนัง/หลังคาทึบ' : 'Wall / Roof'}
+                <Plus className="h-3 w-3" />
+                <span>{isTh ? 'เพิ่มผนัง/หลังคา' : 'Add Wall'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setSurfaceType('glass')}
-                className={`rounded-md px-2 py-0.5 ${
-                  surfaceType === 'glass'
-                    ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
-                    : 'opacity-70'
-                }`}
+                onClick={() => addSurface('glass')}
+                className="inline-flex items-center gap-1 rounded-md border border-[#c2591a]/30 bg-[#f8ede5] px-2 py-0.5 text-[11px] font-semibold text-[#c2591a] hover:bg-[#f1ded0] dark:border-[#e58344]/40 dark:bg-[#2a211c] dark:text-[#e58344]"
               >
-                {isTh ? 'กระจก' : 'Glass'}
+                <Plus className="h-3 w-3" />
+                <span>{isTh ? 'เพิ่มกระจก' : 'Add Glass'}</span>
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
+          {/* Multi-Surface Selector Pills (Each surface stores its own U, A, CLTD, LM, k & auto-sums!) */}
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {surfaceResults.map(({ item, res }) => {
+              const isSelected = item.id === activeSurface.id;
+              return (
+                <div
+                  key={item.id}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
+                    isSelected
+                      ? 'border-[#0f4c3a] bg-[#0f4c3a] text-[#fcfbf8] dark:border-[#2e9e79] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                      : 'border-[#ddd7c8] bg-[#f7f4ed] text-[#44403c] hover:bg-[#efeae0] dark:border-[#2b342f] dark:bg-[#161a18] dark:text-[#d5ded9]'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveSurfaceId(item.id)}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span>{item.name}</span>
+                    <span
+                      className={`rounded px-1 py-0.2 font-mono-num text-[10px] ${
+                        isSelected
+                          ? 'bg-white/20 text-white dark:bg-black/20 dark:text-[#0c1411]'
+                          : 'bg-[#e8e2d5] text-[#0f4c3a] dark:bg-[#252d29] dark:text-[#6ee7b7]'
+                      }`}
+                    >
+                      {Math.round(Math.max(0, res.load)).toLocaleString()} {powerUnit}
+                    </span>
+                  </button>
+                  {surfaces.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeSurface(item.id)}
+                      className="ml-0.5 rounded p-0.5 opacity-60 hover:opacity-100"
+                      aria-label={`Remove ${item.name}`}
+                      title={isTh ? 'ลบพื้นผิวนี้' : 'Remove surface'}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Shared Outdoor & Room Design Temps (apply to all surfaces automatically!) */}
+          <div className="mb-2.5 grid grid-cols-3 gap-2 rounded-lg border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-2 text-[11px] dark:border-[#262e2a] dark:bg-[#131715]">
+            <div className="flex items-center justify-between gap-1">
+              <span className="opacity-75">t_R ({tempUnit})</span>
+              <input type="number" step={0.5} value={tRoom} onChange={numChange(setTRoom)} className={`w-16 ${inpBase}`} />
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="opacity-75">t_o ({tempUnit})</span>
+              <input type="number" step={0.5} value={tOutMax} onChange={numChange(setTOutMax)} className={`w-16 ${inpBase}`} />
+            </div>
+            <div className="flex items-center justify-between gap-1">
+              <span className="opacity-75">DR</span>
+              <input type="number" step={0.5} value={dailyRange} onChange={numChange(setDailyRange)} className={`w-14 ${inpBase}`} />
+            </div>
+          </div>
+
+          {/* Active Surface Editor */}
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <input
+                type="text"
+                value={activeSurface.name}
+                onChange={(e) => patchActiveSurface('name', e.target.value)}
+                className="studio-input flex-1 rounded-md px-2 py-1 text-xs font-semibold outline-none"
+                placeholder={isTh ? 'ชื่อพื้นผิว เช่น ผนังทิศตะวันตก' : 'Surface name'}
+              />
+              <div
+                className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+                  darkChrome ? 'border-[#28302c] bg-[#101312]' : 'border-[#e3ded2] bg-[#f4f1ea]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => patchActiveSurface('surfaceType', 'opaque')}
+                  className={`rounded-md px-2 py-0.5 ${
+                    activeSurface.surfaceType === 'opaque'
+                      ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  {isTh ? 'ผนัง/หลังคาทึบ' : 'Wall / Roof'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => patchActiveSurface('surfaceType', 'glass')}
+                  className={`rounded-md px-2 py-0.5 ${
+                    activeSurface.surfaceType === 'glass'
+                      ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  {isTh ? 'กระจก' : 'Glass'}
+                </button>
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-1">
               <span>U ({uUnit})</span>
-              <input type="number" step={0.01} value={condU} onChange={numChange(setCondU)} className={inp} />
+              <input
+                type="number"
+                step={0.01}
+                value={activeSurface.u}
+                onChange={numChange((v) => patchActiveSurface('u', v))}
+                className={inp}
+              />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Net Area ({areaUnit})</span>
-              <input type="number" step={1} value={condArea} onChange={numChange(setCondArea)} className={inp} />
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={activeSurface.area}
+                onChange={numChange((v) => patchActiveSurface('area', v))}
+                className={inp}
+              />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Table CLTD</span>
-              <input type="number" step={0.5} value={cltdTable} onChange={numChange(setCltdTable)} className={inp} />
+              <input
+                type="number"
+                step={0.5}
+                value={activeSurface.cltdTable}
+                onChange={numChange((v) => patchActiveSurface('cltdTable', v))}
+                className={inp}
+              />
             </div>
-            {surfaceType === 'opaque' && (
+            {activeSurface.surfaceType === 'opaque' && (
               <>
                 <div className="flex items-center justify-between gap-1">
                   <span>LM (Lat/Month)</span>
-                  <input type="number" step={0.1} value={cltdLm} onChange={numChange(setCltdLm)} className={inp} />
+                  <input
+                    type="number"
+                    step={0.1}
+                    value={activeSurface.lm}
+                    onChange={numChange((v) => patchActiveSurface('lm', v))}
+                    className={inp}
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <span>Color k (0.5/0.65/1)</span>
-                  <input type="number" step={0.05} value={colorK} onChange={numChange(setColorK)} className={inp} />
+                  <input
+                    type="number"
+                    step={0.05}
+                    value={activeSurface.colorK}
+                    onChange={numChange((v) => patchActiveSurface('colorK', v))}
+                    className={inp}
+                  />
                 </div>
               </>
             )}
-            <div className="flex items-center justify-between gap-1">
-              <span>Room t_R ({tempUnit})</span>
-              <input type="number" step={0.5} value={tRoom} onChange={numChange(setTRoom)} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>Out Max t_o ({tempUnit})</span>
-              <input type="number" step={0.5} value={tOutMax} onChange={numChange(setTOutMax)} className={inp} />
-            </div>
-            <div className="flex items-center justify-between gap-1">
-              <span>Daily Range DR</span>
-              <input type="number" step={0.5} value={dailyRange} onChange={numChange(setDailyRange)} className={inp} />
-            </div>
             <div className="col-span-2 flex items-center justify-between gap-1 border-t border-slate-200/60 pt-2 dark:border-slate-800">
-              <span>{isTh ? 'บวก Q นำความร้อนส่วนอื่น (กระจก/หลังคา/ผนังกั้น)' : 'Additional conduction loads (glass/roof/partition)'}</span>
+              <span>{isTh ? 'บวก Q ส่วนอื่นเพิ่มเติม (เช่น ผนังกั้นภายใน U·A·ΔT)' : 'Extra conduction (e.g. interior partition)'}</span>
               <div className="flex items-center gap-1">
                 <input
                   type="number"
@@ -811,23 +1050,29 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             </div>
           </div>
 
-          <div className="studio-tray mt-3.5 grid grid-cols-3 gap-2 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs">
+          <div className="studio-tray mt-3 grid grid-cols-2 gap-2 rounded-lg border-l-2 border-l-[#c2591a] p-3 font-mono-num text-xs sm:grid-cols-4">
             <div>
-              <div className="text-[10px] opacity-65">t_m = t_o - DR/2</div>
+              <div className="text-[10px] opacity-65">t_m = t_o−DR/2</div>
               <div className="text-sm font-bold">
                 {cltdResult.meanOutdoorTemp.toFixed(1)} {tempUnit}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">CLTD_cor</div>
+              <div className="text-[10px] opacity-65">CLTD_cor ({isTh ? 'นี้' : 'cur'})</div>
               <div className="text-sm font-bold text-[#c2591a] dark:text-[#e58344]">
                 {cltdResult.cltdCorrected.toFixed(2)} {isSI ? 'K' : '°F'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] opacity-65">Q = U·A·CLTD_c</div>
+              <div className="text-[10px] opacity-65">Q ({isTh ? 'พื้นผิวนี้' : 'this'})</div>
+              <div className="text-sm font-bold">
+                {Math.round(Math.max(0, cltdResult.load)).toLocaleString()} {powerUnit}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] opacity-65">{isTh ? 'ΣQ รวมทุกพื้นผิว' : 'ΣQ All Surfaces'}</div>
               <div className="text-sm font-bold text-[#0f4c3a] dark:text-[#6ee7b7]">
-                {Math.round(cltdResult.load).toLocaleString()} {powerUnit}
+                {Math.round(totalSurfacesConduction + extraConduction).toLocaleString()} {powerUnit}
               </div>
             </div>
           </div>
