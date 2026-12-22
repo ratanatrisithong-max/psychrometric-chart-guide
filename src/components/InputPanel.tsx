@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Unlock,
 } from 'lucide-react';
+import { NumInput } from './NumInput';
 import {
   PropKey,
   PsychroState,
@@ -157,6 +158,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   // Per-field text buffers so users can freely type decimals without cursor jumping
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const justFocusedFieldRef = useRef<string | null>(null);
 
   useEffect(() => {
     setDrafts((prev) => {
@@ -291,9 +293,22 @@ export const InputPanel: React.FC<InputPanelProps> = ({
                     value={drafts[f.key] ?? numericVal.toFixed(f.decimals)}
                     onFocus={(e) => {
                       setFocusedField(f.key);
-                      e.currentTarget.select();
+                      justFocusedFieldRef.current = f.key;
+                      const el = e.currentTarget;
+                      el.select();
+                      window.requestAnimationFrame(() => {
+                        if (document.activeElement === el) el.select();
+                      });
+                    }}
+                    onMouseUp={(e) => {
+                      if (justFocusedFieldRef.current === f.key) {
+                        e.preventDefault();
+                        e.currentTarget.select();
+                        justFocusedFieldRef.current = null;
+                      }
                     }}
                     onBlur={() => {
+                      justFocusedFieldRef.current = null;
                       setFocusedField((cur) => (cur === f.key ? null : cur));
                     }}
                     onChange={(e) => {
@@ -333,9 +348,22 @@ export const InputPanel: React.FC<InputPanelProps> = ({
                     value={drafts.W_SEC ?? state.wDisplay.toFixed(1)}
                     onFocus={(e) => {
                       setFocusedField('W_SEC');
-                      e.currentTarget.select();
+                      justFocusedFieldRef.current = 'W_SEC';
+                      const el = e.currentTarget;
+                      el.select();
+                      window.requestAnimationFrame(() => {
+                        if (document.activeElement === el) el.select();
+                      });
+                    }}
+                    onMouseUp={(e) => {
+                      if (justFocusedFieldRef.current === 'W_SEC') {
+                        e.preventDefault();
+                        e.currentTarget.select();
+                        justFocusedFieldRef.current = null;
+                      }
                     }}
                     onBlur={() => {
+                      justFocusedFieldRef.current = null;
                       setFocusedField((cur) => (cur === 'W_SEC' ? null : cur));
                     }}
                     onChange={(e) => {
@@ -471,19 +499,15 @@ export const InputPanel: React.FC<InputPanelProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-medium">{t.inputPanel.altitudeLabel}</label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumInput
                     disabled={!altitudeUnlocked}
                     value={altDisplay}
                     step={unit === 'IP' ? 100 : 50}
-                    onChange={(e) => {
-                      const n = parseFloat(e.target.value);
-                      if (!Number.isNaN(n)) {
-                        onPressureKpaChange(
-                          unit === 'IP' ? altitudeFeetToKpa(n) : altitudeMetersToKpa(n)
-                        );
-                      }
-                    }}
+                    onValueChange={(n) =>
+                      onPressureKpaChange(
+                        unit === 'IP' ? altitudeFeetToKpa(n) : altitudeMetersToKpa(n)
+                      )
+                    }
                     className={`w-20 rounded-md border px-2 py-1 text-right font-mono-num text-xs ${
                       darkChrome
                         ? 'border-slate-700 bg-slate-900 text-slate-100'
@@ -497,14 +521,12 @@ export const InputPanel: React.FC<InputPanelProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-medium">{t.inputPanel.pressureLabel}</label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumInput
                     disabled={!altitudeUnlocked}
                     value={Number(pDisplay.toFixed(3))}
                     step={unit === 'IP' ? 0.05 : 0.2}
-                    onChange={(e) => {
-                      const n = parseFloat(e.target.value);
-                      if (!Number.isNaN(n) && n > 10) {
+                    onValueChange={(n) => {
+                      if (n > 10) {
                         const kpa = unit === 'IP' ? inHgToKpa(n) : n;
                         if (kpa >= 45 && kpa <= 115) onPressureKpaChange(kpa);
                       }

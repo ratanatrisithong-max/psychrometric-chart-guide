@@ -21,6 +21,7 @@ import { Language } from '../i18n/types';
 import { PhChartCanvas } from './PhChartCanvas';
 import { TsChartCanvas } from './TsChartCanvas';
 import { Frac, Pow, Sub } from './MathExpr';
+import { NumInput } from './NumInput';
 
 interface RefrigerationWorkspaceProps {
   lang: Language;
@@ -399,27 +400,21 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
   const inpBase =
     'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
 
-  const numPatch =
+  const numPatchVal =
     <K extends keyof SavedRefrigState>(key: K) =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const n = parseFloat(e.target.value);
-      if (!Number.isNaN(n)) patch(key, n as SavedRefrigState[K]);
+    (n: number) => {
+      patch(key, n as SavedRefrigState[K]);
     };
 
-  const manualVccPatch =
+  const manualVccPatchVal =
     <K extends 'h1' | 'h2s' | 'h3' | 'vccRho1'>(key: K) =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const n = parseFloat(e.target.value);
-      if (!Number.isNaN(n)) {
-        setState((prev) => ({ ...prev, autoSyncPh: false, [key]: n }));
-      }
+    (n: number) => {
+      setState((prev) => ({ ...prev, autoSyncPh: false, [key]: n }));
     };
 
-  const cycleTempPatch =
+  const cycleTempPatchVal =
     (key: 'tEvap' | 'tCond' | 'superheat' | 'subcool') =>
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const n = parseFloat(e.target.value);
-      if (Number.isNaN(n)) return;
+    (n: number) => {
       if (state.autoSyncPh) {
         syncFromPhChart({ [key]: n });
       } else {
@@ -659,19 +654,19 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             <div className="mb-2.5 grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]"><Sub base="T" sub="E" /> ({tempUnit})</span>
-                <input type="number" step={1} value={state.tEvap} onChange={cycleTempPatch('tEvap')} className={`w-20 ${inpBase}`} />
+                <NumInput step={1} value={state.tEvap} onValueChange={cycleTempPatchVal('tEvap')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]"><Sub base="T" sub="C" /> ({tempUnit})</span>
-                <input type="number" step={1} value={state.tCond} onChange={cycleTempPatch('tCond')} className={`w-20 ${inpBase}`} />
+                <NumInput step={1} value={state.tCond} onValueChange={cycleTempPatchVal('tCond')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="opacity-75">Superheat ΔT</span>
-                <input type="number" min={0} step={1} value={state.superheat} onChange={cycleTempPatch('superheat')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={0} step={1} value={state.superheat} onValueChange={cycleTempPatchVal('superheat')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="opacity-75">Subcool ΔT</span>
-                <input type="number" min={0} step={1} value={state.subcool} onChange={cycleTempPatch('subcool')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={0} step={1} value={state.subcool} onValueChange={cycleTempPatchVal('subcool')} className={`w-20 ${inpBase}`} />
               </div>
             </div>
 
@@ -692,35 +687,34 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="h" sub="1" /> ({hUnit})</span>
-                <input type="number" step={0.5} value={state.h1} onChange={manualVccPatch('h1')} className={`w-20 ${inpBase}`} />
+                <NumInput step={0.5} value={state.h1} onValueChange={manualVccPatchVal('h1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="h" sub="2s" /> ({hUnit})</span>
-                <input type="number" step={0.5} value={state.h2s} onChange={manualVccPatch('h2s')} className={`w-20 ${inpBase}`} />
+                <NumInput step={0.5} value={state.h2s} onValueChange={manualVccPatchVal('h2s')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="h" sub="3" /> = <Sub base="h" sub="4" /></span>
-                <input type="number" step={0.5} value={state.h3} onChange={manualVccPatch('h3')} className={`w-20 ${inpBase}`} />
+                <NumInput step={0.5} value={state.h3} onValueChange={manualVccPatchVal('h3')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="η" sub="c" /> (%)</span>
-                <input
-                  type="number"
-                  min={10}
-                  max={100}
+                <NumInput
+                  minVal={10}
+                  maxVal={100}
                   step={1}
                   value={state.vccEtaC}
-                  onChange={numPatch('vccEtaC')}
+                  onValueChange={numPatchVal('vccEtaC')}
                   className={`w-20 ${inpBase}`}
                 />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="Q̇" sub="L" /> ({loadUnit})</span>
-                <input type="number" min={0} step={isSI ? 1 : 500} value={state.vccLoad} onChange={numPatch('vccLoad')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={0} step={isSI ? 1 : 500} value={state.vccLoad} onValueChange={numPatchVal('vccLoad')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="ρ" sub="1" /> ({isSI ? 'kg/m³' : 'lb/ft³'})</span>
-                <input type="number" min={0.01} step={0.05} value={state.vccRho1} onChange={manualVccPatch('vccRho1')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={0.01} step={0.05} value={state.vccRho1} onValueChange={manualVccPatchVal('vccRho1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="opacity-70"><Sub base="h" sub="f" /> (Evap)</span>
@@ -832,35 +826,35 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold text-[#1d4ed8] dark:text-[#60a5fa]"><Sub base="T" sub="1" /> ({tempUnit})</span>
-                <input type="number" step={1} value={state.acmT1} onChange={numPatch('acmT1')} className={`w-20 ${inpBase}`} />
+                <NumInput step={1} value={state.acmT1} onValueChange={numPatchVal('acmT1')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold text-[#0f4c3a] dark:text-[#6ee7b7]"><Sub base="T" sub="3" /> ({tempUnit})</span>
-                <input type="number" step={1} value={state.acmT3} onChange={numPatch('acmT3')} className={`w-20 ${inpBase}`} />
+                <NumInput step={1} value={state.acmT3} onValueChange={numPatchVal('acmT3')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="P" sub="l" /> ({isSI ? 'kPa' : 'psia'})</span>
-                <input type="number" min={1} step={isSI ? 10 : 1} value={state.acmPLow} onChange={numPatch('acmPLow')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={1} step={isSI ? 10 : 1} value={state.acmPLow} onValueChange={numPatchVal('acmPLow')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="P" sub="h" /> ({isSI ? 'kPa' : 'psia'})</span>
-                <input type="number" min={1} step={isSI ? 10 : 2} value={state.acmPHigh} onChange={numPatch('acmPHigh')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={1} step={isSI ? 10 : 2} value={state.acmPHigh} onValueChange={numPatchVal('acmPHigh')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="η" sub="c" /> (%)</span>
-                <input type="number" min={10} max={100} step={1} value={state.acmEtaC} onChange={numPatch('acmEtaC')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={10} maxVal={100} step={1} value={state.acmEtaC} onValueChange={numPatchVal('acmEtaC')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="η" sub="t" /> (%)</span>
-                <input type="number" min={10} max={100} step={1} value={state.acmEtaT} onChange={numPatch('acmEtaT')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={10} maxVal={100} step={1} value={state.acmEtaT} onValueChange={numPatchVal('acmEtaT')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span className="inline-flex items-center gap-0.5">γ = <Frac num={<Sub base="C" sub="p" />} den={<Sub base="C" sub="v" />} /></span>
-                <input type="number" step={0.01} value={state.acmGamma} onChange={numPatch('acmGamma')} className={`w-20 ${inpBase}`} />
+                <NumInput step={0.01} minVal={1.05} maxVal={1.67} value={state.acmGamma} onValueChange={numPatchVal('acmGamma')} className={`w-20 ${inpBase}`} />
               </div>
               <div className="flex items-center justify-between gap-1">
                 <span><Sub base="Q̇" sub="L" /> ({loadUnit})</span>
-                <input type="number" min={0} step={isSI ? 1 : 500} value={state.acmLoad} onChange={numPatch('acmLoad')} className={`w-20 ${inpBase}`} />
+                <NumInput minVal={0} step={isSI ? 1 : 500} value={state.acmLoad} onValueChange={numPatchVal('acmLoad')} className={`w-20 ${inpBase}`} />
               </div>
             </div>
 
@@ -973,27 +967,27 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
           <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <label className="mb-1 block text-[11px] opacity-75"><Sub base="Q̇" sub="full" /> (kW / TR)</label>
-              <input type="number" min={0} step={10} value={state.qFull} onChange={numPatch('qFull')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0} step={10} value={state.qFull} onValueChange={numPatchVal('qFull')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75"><Sub base="Q̇" sub="part" /> (kW / TR)</label>
-              <input type="number" min={0} step={10} value={state.qPart} onChange={numPatch('qPart')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0} step={10} value={state.qPart} onValueChange={numPatchVal('qPart')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Rated COP</label>
-              <input type="number" min={0.1} step={0.1} value={state.ratedCop} onChange={numPatch('ratedCop')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0.1} step={0.1} value={state.ratedCop} onValueChange={numPatchVal('ratedCop')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff a</label>
-              <input type="number" step={0.01} value={state.plrA} onChange={numPatch('plrA')} className={`w-full ${inpBase}`} />
+              <NumInput step={0.01} value={state.plrA} onValueChange={numPatchVal('plrA')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff b</label>
-              <input type="number" step={0.01} value={state.plrB} onChange={numPatch('plrB')} className={`w-full ${inpBase}`} />
+              <NumInput step={0.01} value={state.plrB} onValueChange={numPatchVal('plrB')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Coeff c</label>
-              <input type="number" step={0.01} value={state.plrC} onChange={numPatch('plrC')} className={`w-full ${inpBase}`} />
+              <NumInput step={0.01} value={state.plrC} onValueChange={numPatchVal('plrC')} className={`w-full ${inpBase}`} />
             </div>
           </div>
 
@@ -1084,11 +1078,10 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <label className="mb-1 block text-[11px] opacity-75">
                 {isTh ? 'ความสูงบิน' : 'Cruise Alt'} ({state.altUnit})
               </label>
-              <input
-                type="number"
+              <NumInput
                 step={state.altUnit === 'ft' ? 1000 : 500}
                 value={state.cruiseAlt}
-                onChange={numPatch('cruiseAlt')}
+                onValueChange={numPatchVal('cruiseAlt')}
                 className={`w-full ${inpBase}`}
               />
             </div>
@@ -1096,33 +1089,32 @@ export const RefrigerationWorkspace: React.FC<RefrigerationWorkspaceProps> = ({
               <label className="mb-1 block text-[11px] opacity-75">
                 {isTh ? 'ความสูงห้องโดยสาร' : 'Cabin Alt'} ({state.altUnit})
               </label>
-              <input
-                type="number"
+              <NumInput
                 step={state.altUnit === 'ft' ? 500 : 200}
                 value={state.cabinAlt}
-                onChange={numPatch('cabinAlt')}
+                onValueChange={numPatchVal('cabinAlt')}
                 className={`w-full ${inpBase}`}
               />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Cruise Mach (M)</label>
-              <input type="number" min={0} max={2.5} step={0.02} value={state.mach} onChange={numPatch('mach')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0} maxVal={2.5} step={0.02} value={state.mach} onValueChange={numPatchVal('mach')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Recovery r</label>
-              <input type="number" min={0.5} max={1} step={0.01} value={state.recoveryFactor} onChange={numPatch('recoveryFactor')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0.5} maxVal={1} step={0.01} value={state.recoveryFactor} onValueChange={numPatchVal('recoveryFactor')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">{isTh ? 'ผู้โดยสาร+ลูกเรือ' : 'Occupants (N)'}</label>
-              <input type="number" min={0} step={10} value={state.cabinOccupants} onChange={numPatch('cabinOccupants')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0} step={10} value={state.cabinOccupants} onValueChange={numPatchVal('cabinOccupants')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">Cabin <Sub base="Q" sub="s" /> (kW)</label>
-              <input type="number" min={0} step={1} value={state.cabinQsKw} onChange={numPatch('cabinQsKw')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={0} step={1} value={state.cabinQsKw} onValueChange={numPatchVal('cabinQsKw')} className={`w-full ${inpBase}`} />
             </div>
             <div>
               <label className="mb-1 block text-[11px] opacity-75">ΔT (<Sub base="T" sub="cab" />−<Sub base="T" sub="sup" /> K)</label>
-              <input type="number" min={1} step={1} value={state.cabinDeltaT} onChange={numPatch('cabinDeltaT')} className={`w-full ${inpBase}`} />
+              <NumInput minVal={1} step={1} value={state.cabinDeltaT} onValueChange={numPatchVal('cabinDeltaT')} className={`w-full ${inpBase}`} />
             </div>
           </div>
 

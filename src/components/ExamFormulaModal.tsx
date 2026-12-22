@@ -4,6 +4,7 @@ import { PsychroState, UnitSystem } from '../lib/psychrometrics';
 import { TwoPointProcessMetrics } from '../lib/processes';
 import { Language } from '../i18n/types';
 import { Frac, Pow, Sub } from './MathExpr';
+import { NumInput } from './NumInput';
 
 interface ExamFormulaModalProps {
   lang: Language;
@@ -544,81 +545,27 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <label className="flex items-center justify-between gap-1">
                     <span>kPa</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={Number(pKpa.toFixed(3))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={1} value={Number(pKpa.toFixed(3))} onValueChange={setPKpa} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>bar</span>
-                    <input
-                      type="number"
-                      step={0.1}
-                      value={Number((pKpa / 100).toFixed(4))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n * 100);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.1} value={Number((pKpa / 100).toFixed(4))} onValueChange={(n) => setPKpa(n * 100)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>atm</span>
-                    <input
-                      type="number"
-                      step={0.1}
-                      value={Number((pKpa / 101.325).toFixed(4))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n * 101.325);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.1} value={Number((pKpa / 101.325).toFixed(4))} onValueChange={(n) => setPKpa(n * 101.325)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>psia</span>
-                    <input
-                      type="number"
-                      step={0.5}
-                      value={Number((pKpa * 0.1450377).toFixed(3))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n / 0.1450377);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.5} value={Number((pKpa * 0.1450377).toFixed(3))} onValueChange={(n) => setPKpa(n / 0.1450377)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>in. Hg</span>
-                    <input
-                      type="number"
-                      step={0.5}
-                      value={Number((pKpa / 3.386389).toFixed(3))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n * 3.386389);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.5} value={Number((pKpa / 3.386389).toFixed(3))} onValueChange={(n) => setPKpa(n * 3.386389)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>Torr</span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={Number((pKpa * 7.50062).toFixed(1))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPKpa(n / 7.50062);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={10} value={Number((pKpa * 7.50062).toFixed(1))} onValueChange={(n) => setPKpa(n / 7.50062)} className={inpClass} />
                   </label>
                 </div>
               </div>
@@ -630,55 +577,19 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label className="flex items-center justify-between gap-1">
                     <span>°C</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={Number(tempC.toFixed(2))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setTempC(n);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={1} value={Number(tempC.toFixed(2))} onValueChange={setTempC} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>°F</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={Number(((tempC * 9) / 5 + 32).toFixed(2))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setTempC(((n - 32) * 5) / 9);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={1} value={Number(((tempC * 9) / 5 + 32).toFixed(2))} onValueChange={(n) => setTempC(((n - 32) * 5) / 9)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>K</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={Number((tempC + 273.15).toFixed(2))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setTempC(n - 273.15);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={1} value={Number((tempC + 273.15).toFixed(2))} onValueChange={(n) => setTempC(n - 273.15)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>°R</span>
-                    <input
-                      type="number"
-                      step={1}
-                      value={Number(((tempC * 9) / 5 + 491.67).toFixed(2))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setTempC(((n - 491.67) * 5) / 9);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={1} value={Number(((tempC * 9) / 5 + 491.67).toFixed(2))} onValueChange={(n) => setTempC(((n - 491.67) * 5) / 9)} className={inpClass} />
                   </label>
                 </div>
               </div>
@@ -690,55 +601,19 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label className="flex items-center justify-between gap-1">
                     <span>kW</span>
-                    <input
-                      type="number"
-                      step={0.5}
-                      value={Number(powerKw.toFixed(3))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPowerKw(n);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.5} value={Number(powerKw.toFixed(3))} onValueChange={setPowerKw} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>W</span>
-                    <input
-                      type="number"
-                      step={100}
-                      value={Number((powerKw * 1000).toFixed(1))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPowerKw(n / 1000);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={100} value={Number((powerKw * 1000).toFixed(1))} onValueChange={(n) => setPowerKw(n / 1000)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>Btu/h</span>
-                    <input
-                      type="number"
-                      step={500}
-                      value={Number((powerKw * 3412.142).toFixed(1))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPowerKw(n / 3412.142);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={500} value={Number((powerKw * 3412.142).toFixed(1))} onValueChange={(n) => setPowerKw(n / 3412.142)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>TR</span>
-                    <input
-                      type="number"
-                      step={0.5}
-                      value={Number((powerKw / 3.51685).toFixed(3))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setPowerKw(n * 3.51685);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.5} value={Number((powerKw / 3.51685).toFixed(3))} onValueChange={(n) => setPowerKw(n * 3.51685)} className={inpClass} />
                   </label>
                 </div>
               </div>
@@ -750,55 +625,19 @@ export const ExamFormulaModal: React.FC<ExamFormulaModalProps> = ({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label className="flex items-center justify-between gap-1">
                     <span>L/s</span>
-                    <input
-                      type="number"
-                      step={10}
-                      value={Number(flowLs.toFixed(2))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setFlowLs(n);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={10} value={Number(flowLs.toFixed(2))} onValueChange={setFlowLs} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>CFM</span>
-                    <input
-                      type="number"
-                      step={50}
-                      value={Number((flowLs / 0.471947).toFixed(1))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setFlowLs(n * 0.471947);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={50} value={Number((flowLs / 0.471947).toFixed(1))} onValueChange={(n) => setFlowLs(n * 0.471947)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>m³/s</span>
-                    <input
-                      type="number"
-                      step={0.05}
-                      value={Number((flowLs / 1000).toFixed(4))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setFlowLs(n * 1000);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={0.05} value={Number((flowLs / 1000).toFixed(4))} onValueChange={(n) => setFlowLs(n * 1000)} className={inpClass} />
                   </label>
                   <label className="flex items-center justify-between gap-1">
                     <span>m³/hr</span>
-                    <input
-                      type="number"
-                      step={50}
-                      value={Number((flowLs * 3.6).toFixed(1))}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) setFlowLs(n / 3.6);
-                      }}
-                      className={inpClass}
-                    />
+                    <NumInput step={50} value={Number((flowLs * 3.6).toFixed(1))} onValueChange={(n) => setFlowLs(n / 3.6)} className={inpClass} />
                   </label>
                 </div>
               </div>

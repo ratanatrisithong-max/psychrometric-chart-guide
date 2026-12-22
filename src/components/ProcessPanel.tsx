@@ -13,6 +13,7 @@ import { PinnedPoint } from '../lib/urlState';
 import { Language, Translations } from '../i18n/types';
 import { AhuSchematicCard } from './AhuSchematicCard';
 import { Frac, Sub } from './MathExpr';
+import { NumInput } from './NumInput';
 
 interface ProcessPanelProps {
   t: Translations;
@@ -461,15 +462,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-medium">RSCL ({isTh ? 'สัมผัสห้อง' : 'Room Sensible'})</label>
               <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
+                <NumInput
+                  minVal={0}
                   step={unit === 'IP' ? 1000 : 100}
                   value={designRscl}
-                  onChange={(e) => {
-                    const n = parseFloat(e.target.value);
-                    if (!Number.isNaN(n) && n >= 0) onDesignRsclChange(n);
-                  }}
+                  onValueChange={onDesignRsclChange}
                   className={inputClass}
                 />
                 <span className="w-10 text-[11px] opacity-70">{loadInputUnit}</span>
@@ -479,15 +476,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
             <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-medium">RLCL ({isTh ? 'แฝงห้อง' : 'Room Latent'})</label>
               <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
+                <NumInput
+                  minVal={0}
                   step={unit === 'IP' ? 1000 : 100}
                   value={designRlcl}
-                  onChange={(e) => {
-                    const n = parseFloat(e.target.value);
-                    if (!Number.isNaN(n) && n >= 0) onDesignRlclChange(n);
-                  }}
+                  onValueChange={onDesignRlclChange}
                   className={inputClass}
                 />
                 <span className="w-10 text-[11px] opacity-70">{loadInputUnit}</span>
@@ -526,14 +519,10 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                   {isTh ? <>อุณหภูมิลมจ่าย (<Sub base="DB" sub="S" />)</> : <>Supply Air <Sub base="DB" sub="S" /></>}
                 </label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumInput
                     step={0.5}
                     value={designSupplyDb}
-                    onChange={(e) => {
-                      const n = parseFloat(e.target.value);
-                      if (!Number.isNaN(n)) onDesignSupplyDbChange(n);
-                    }}
+                    onValueChange={onDesignSupplyDbChange}
                     className={inputClass}
                   />
                   <span className="w-10 text-[11px] opacity-70">{unitT}</span>
@@ -543,15 +532,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <label className="text-xs font-medium">{isTh ? 'ปริมาณลมจ่ายรวม' : 'Supply Airflow'}</label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={1}
+                  <NumInput
+                    minVal={1}
                     step={unit === 'IP' ? 100 : 50}
                     value={designSupplyFlow}
-                    onChange={(e) => {
-                      const n = parseFloat(e.target.value);
-                      if (!Number.isNaN(n) && n > 0) onDesignSupplyFlowChange(n);
-                    }}
+                    onValueChange={onDesignSupplyFlowChange}
                     className={inputClass}
                   />
                   <span className="w-10 text-[11px] opacity-70">{flowUnit}</span>
@@ -565,15 +550,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                   {isTh ? 'ปริมาณอากาศภายนอก (OA)' : 'Outdoor Air Flow (OA)'}
                 </label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={0}
+                  <NumInput
+                    minVal={0}
                     step={unit === 'IP' ? 100 : 20}
                     value={designOaFlow}
-                    onChange={(e) => {
-                      const n = parseFloat(e.target.value);
-                      if (!Number.isNaN(n) && n >= 0) onDesignOaFlowChange(n);
-                    }}
+                    onValueChange={onDesignOaFlowChange}
                     className={inputClass}
                   />
                   <span className="w-10 text-[11px] opacity-70">{flowUnit}</span>
@@ -601,16 +582,12 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                     {isTh ? 'RH ออกจากคอยล์เย็น (จุด C)' : 'Coil Leaving RH (State C)'}
                   </label>
                   <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={80}
-                      max={100}
+                    <NumInput
+                      minVal={80}
+                      maxVal={100}
                       step={1}
                       value={designCoilLeaveRh}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n)) onDesignCoilLeaveRhChange(Math.max(80, Math.min(100, n)));
-                      }}
+                      onValueChange={onDesignCoilLeaveRhChange}
                       className={inputClass}
                     />
                     <span className="w-10 text-[11px] opacity-70">% RH</span>
@@ -735,7 +712,7 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                       mixInputMode === 'flows' ? 'bg-[#006B4E] text-white' : 'opacity-70'
                     }`}
                   >
-                    {isTh ? 'กรอก q_RA + q_OA' : 'q_RA + q_OA'}
+                    {isTh ? <>กรอก <Sub base="q" sub="RA" /> + <Sub base="q" sub="OA" /></> : <><Sub base="q" sub="RA" /> + <Sub base="q" sub="OA" /></>}
                   </button>
                   <button
                     type="button"
@@ -753,15 +730,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-medium"><Sub base="q" sub="RA" /> ({isTh ? 'ลมกลับ' : 'Return'})</label>
                       <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
+                        <NumInput
+                          minVal={0}
                           step={unit === 'IP' ? 100 : 20}
                           value={Math.round(mixRaFlow)}
-                          onChange={(e) => {
-                            const n = parseFloat(e.target.value);
-                            if (!Number.isNaN(n) && n >= 0) onMixRaFlowChange(n);
-                          }}
+                          onValueChange={onMixRaFlowChange}
                           className={inputClass}
                         />
                         <span className="w-9 text-[11px] opacity-70">{flowUnit}</span>
@@ -770,15 +743,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-medium"><Sub base="q" sub="OA" /> ({isTh ? 'ลมภายนอก' : 'Outdoor'})</label>
                       <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
+                        <NumInput
+                          minVal={0}
                           step={unit === 'IP' ? 100 : 20}
                           value={Math.round(mixOaFlow)}
-                          onChange={(e) => {
-                            const n = parseFloat(e.target.value);
-                            if (!Number.isNaN(n) && n >= 0) onMixOaFlowChange(n);
-                          }}
+                          onValueChange={onMixOaFlowChange}
                           className={inputClass}
                         />
                         <span className="w-9 text-[11px] opacity-70">{flowUnit}</span>
@@ -790,15 +759,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-medium">{t.processPanel.airflowLabel}</label>
                       <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
+                        <NumInput
+                          minVal={0}
                           step={unit === 'IP' ? 100 : 50}
                           value={Math.round(airflow)}
-                          onChange={(e) => {
-                            const n = parseFloat(e.target.value);
-                            if (!Number.isNaN(n) && n >= 0) onAirflowChange(n);
-                          }}
+                          onValueChange={onAirflowChange}
                           className={inputClass}
                         />
                         <span className="w-9 text-[11px] opacity-70">{flowUnit}</span>
@@ -829,15 +794,11 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <label className="text-xs font-medium">{t.processPanel.airflowLabel}</label>
                   <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={0}
+                    <NumInput
+                      minVal={0}
                       step={unit === 'IP' ? 100 : 50}
                       value={Math.round(airflow)}
-                      onChange={(e) => {
-                        const n = parseFloat(e.target.value);
-                        if (!Number.isNaN(n) && n >= 0) onAirflowChange(n);
-                      }}
+                      onValueChange={onAirflowChange}
                       className={inputClass}
                     />
                     <span className="w-9 text-[11px] opacity-70">{flowUnit}</span>
@@ -850,17 +811,13 @@ export const ProcessPanel: React.FC<ProcessPanelProps> = ({
                         {isTh ? 'ปริมาณ OA โดยตรง' : 'Direct OA Flow'}
                       </label>
                       <div className="flex items-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
-                          max={Math.max(airflow, 1)}
+                        <NumInput
+                          minVal={0}
+                          maxVal={Math.max(airflow, 1)}
                           step={unit === 'IP' ? 100 : 20}
                           value={Math.round(airflow * oaFraction)}
-                          onChange={(e) => {
-                            const n = parseFloat(e.target.value);
-                            if (!Number.isNaN(n) && n >= 0 && airflow > 0) {
-                              onOaFractionChange(Math.min(1, n / airflow));
-                            }
+                          onValueChange={(n) => {
+                            if (airflow > 0) onOaFractionChange(Math.min(1, n / airflow));
                           }}
                           className={inputClass}
                         />

@@ -11,6 +11,7 @@ import { UnitSystem } from '../lib/psychrometrics';
 import { Language } from '../i18n/types';
 import { TableTransferPayload } from './ReferenceTablesWorkspace';
 import { Frac, Sub } from './MathExpr';
+import { NumInput } from './NumInput';
 
 interface CoolingLoadWorkspaceProps {
   lang: Language;
@@ -428,14 +429,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
         tableTransfer.surfaceType ??
         (tableTransfer.cltdLm !== undefined ? 'opaque' : activeSurface.surfaceType);
 
-      setSurfaces((prev) => {
-        const currentIsMatch = prev.find(
-          (s) => s.id === activeSurfaceId && s.surfaceType === targetType
-        );
-        const match = currentIsMatch ?? prev.find((s) => s.surfaceType === targetType);
-        if (match) {
-          setActiveSurfaceId(match.id);
-          return prev.map((s) =>
+      const currentIsMatch = surfaces.find(
+        (s) => s.id === activeSurfaceId && s.surfaceType === targetType
+      );
+      const match = currentIsMatch ?? surfaces.find((s) => s.surfaceType === targetType);
+
+      if (match) {
+        setActiveSurfaceId(match.id);
+        setSurfaces((prev) =>
+          prev.map((s) =>
             s.id === match.id
               ? {
                   ...s,
@@ -444,11 +446,12 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                   ...(tableTransfer.cltdLm !== undefined ? { lm: tableTransfer.cltdLm } : {}),
                 }
               : s
-          );
-        }
+          )
+        );
+      } else {
         const newId = `${targetType}-${Date.now()}`;
         setActiveSurfaceId(newId);
-        return [
+        setSurfaces((prev) => [
           ...prev,
           {
             id: newId,
@@ -460,8 +463,8 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             lm: tableTransfer.cltdLm ?? 0,
             colorK: 1.0,
           },
-        ];
-      });
+        ]);
+      }
     }
     if (tableTransfer.tOutMax !== undefined) setTOutMax(tableTransfer.tOutMax);
     if (tableTransfer.dailyRange !== undefined) setDailyRange(tableTransfer.dailyRange);
@@ -473,6 +476,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
     if (tableTransfer.peopleShg !== undefined) setPeopleShg(tableTransfer.peopleShg);
     if (tableTransfer.peopleLhg !== undefined) setPeopleLhg(tableTransfer.peopleLhg);
     setLastAppliedLabel(tableTransfer.label);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tableTransfer]);
 
   const rollup = useMemo(
@@ -531,11 +535,6 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
   const inpBase = 'studio-input rounded-md px-2 py-1 text-right font-mono-num text-xs font-semibold outline-none';
   const inp = `w-24 ${inpBase}`;
   const inpSm = `w-14 ${inpBase}`;
-
-  const numChange = (setter: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    const n = parseFloat(e.target.value);
-    if (!Number.isNaN(n)) setter(n);
-  };
 
   return (
     <div className="h-full overflow-y-auto px-3.5 py-4 pb-10 sm:px-5 sm:py-5 sm:pb-12">
@@ -759,31 +758,27 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 {layer.kind === 'solid' && (
                   <>
                     <label className="text-[10.5px] opacity-70">L:</label>
-                    <input
-                      type="number"
+                    <NumInput
                       step={0.005}
+                      minVal={0}
                       value={layer.thickness}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (!Number.isNaN(v))
-                          setLayers((prev) =>
-                            prev.map((l) => (l.id === layer.id ? { ...l, thickness: v } : l))
-                          );
-                      }}
+                      onValueChange={(v) =>
+                        setLayers((prev) =>
+                          prev.map((l) => (l.id === layer.id ? { ...l, thickness: v } : l))
+                        )
+                      }
                       className={`${inp} w-18`}
                     />
                     <label className="text-[10.5px] opacity-70">k:</label>
-                    <input
-                      type="number"
+                    <NumInput
                       step={0.01}
+                      minVal={0}
                       value={layer.conductivityOrH}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (!Number.isNaN(v))
-                          setLayers((prev) =>
-                            prev.map((l) => (l.id === layer.id ? { ...l, conductivityOrH: v } : l))
-                          );
-                      }}
+                      onValueChange={(v) =>
+                        setLayers((prev) =>
+                          prev.map((l) => (l.id === layer.id ? { ...l, conductivityOrH: v } : l))
+                        )
+                      }
                       className={`${inp} w-18`}
                     />
                   </>
@@ -791,17 +786,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 {layer.kind === 'film' && (
                   <>
                     <label className="text-[10.5px] opacity-70">h:</label>
-                    <input
-                      type="number"
+                    <NumInput
                       step={0.5}
+                      minVal={0}
                       value={layer.conductivityOrH}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (!Number.isNaN(v))
-                          setLayers((prev) =>
-                            prev.map((l) => (l.id === layer.id ? { ...l, conductivityOrH: v } : l))
-                          );
-                      }}
+                      onValueChange={(v) =>
+                        setLayers((prev) =>
+                          prev.map((l) => (l.id === layer.id ? { ...l, conductivityOrH: v } : l))
+                        )
+                      }
                       className={`${inp} w-20`}
                     />
                   </>
@@ -809,17 +802,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 {layer.kind === 'direct_r' && (
                   <>
                     <label className="text-[10.5px] opacity-70">R:</label>
-                    <input
-                      type="number"
+                    <NumInput
                       step={0.01}
+                      minVal={0}
                       value={layer.directR}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (!Number.isNaN(v))
-                          setLayers((prev) =>
-                            prev.map((l) => (l.id === layer.id ? { ...l, directR: v } : l))
-                          );
-                      }}
+                      onValueChange={(v) =>
+                        setLayers((prev) =>
+                          prev.map((l) => (l.id === layer.id ? { ...l, directR: v } : l))
+                        )
+                      }
                       className={`${inp} w-20`}
                     />
                   </>
@@ -952,15 +943,15 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           <div className="mb-2.5 grid grid-cols-3 gap-2 rounded-lg border border-[#e3ded2] bg-[#f7f4ed] px-2.5 py-2 text-[11px] dark:border-[#262e2a] dark:bg-[#131715]">
             <div className="flex items-center justify-between gap-1">
               <span className="opacity-75"><Sub base="t" sub="R" /> ({tempUnit})</span>
-              <input type="number" step={0.5} value={tRoom} onChange={numChange(setTRoom)} className={`w-16 ${inpBase}`} />
+              <NumInput step={0.5} value={tRoom} onValueChange={setTRoom} className={`w-16 ${inpBase}`} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span className="opacity-75"><Sub base="t" sub="o" /> ({tempUnit})</span>
-              <input type="number" step={0.5} value={tOutMax} onChange={numChange(setTOutMax)} className={`w-16 ${inpBase}`} />
+              <NumInput step={0.5} value={tOutMax} onValueChange={setTOutMax} className={`w-16 ${inpBase}`} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span className="opacity-75">DR</span>
-              <input type="number" step={0.5} value={dailyRange} onChange={numChange(setDailyRange)} className={`w-14 ${inpBase}`} />
+              <NumInput step={0.5} minVal={0} value={dailyRange} onValueChange={setDailyRange} className={`w-14 ${inpBase}`} />
             </div>
           </div>
 
@@ -1006,32 +997,33 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
             <div className="flex items-center justify-between gap-1">
               <span>U ({uUnit})</span>
-              <input
-                type="number"
+              <NumInput
+                key={`${activeSurface.id}-u`}
                 step={0.01}
+                minVal={0}
                 value={activeSurface.u}
-                onChange={numChange((v) => patchActiveSurface('u', v))}
+                onValueChange={(v) => patchActiveSurface('u', v)}
                 className={inp}
               />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Net Area ({areaUnit})</span>
-              <input
-                type="number"
-                min={0}
+              <NumInput
+                key={`${activeSurface.id}-area`}
+                minVal={0}
                 step={1}
                 value={activeSurface.area}
-                onChange={numChange((v) => patchActiveSurface('area', v))}
+                onValueChange={(v) => patchActiveSurface('area', v)}
                 className={inp}
               />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Table CLTD</span>
-              <input
-                type="number"
+              <NumInput
+                key={`${activeSurface.id}-cltd`}
                 step={0.5}
                 value={activeSurface.cltdTable}
-                onChange={numChange((v) => patchActiveSurface('cltdTable', v))}
+                onValueChange={(v) => patchActiveSurface('cltdTable', v)}
                 className={inp}
               />
             </div>
@@ -1039,21 +1031,22 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               <>
                 <div className="flex items-center justify-between gap-1">
                   <span>LM (Lat/Month)</span>
-                  <input
-                    type="number"
+                  <NumInput
+                    key={`${activeSurface.id}-lm`}
                     step={0.1}
                     value={activeSurface.lm}
-                    onChange={numChange((v) => patchActiveSurface('lm', v))}
+                    onValueChange={(v) => patchActiveSurface('lm', v)}
                     className={inp}
                   />
                 </div>
                 <div className="flex items-center justify-between gap-1">
                   <span>Color k (0.5/0.65/1)</span>
-                  <input
-                    type="number"
+                  <NumInput
+                    key={`${activeSurface.id}-k`}
                     step={0.05}
+                    minVal={0}
                     value={activeSurface.colorK}
-                    onChange={numChange((v) => patchActiveSurface('colorK', v))}
+                    onValueChange={(v) => patchActiveSurface('colorK', v)}
                     className={inp}
                   />
                 </div>
@@ -1062,11 +1055,10 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
             <div className="col-span-2 flex items-center justify-between gap-1 border-t border-slate-200/60 pt-2 dark:border-slate-800">
               <span>{isTh ? 'บวก Q ส่วนอื่นเพิ่มเติม (เช่น ผนังกั้นภายใน U·A·ΔT)' : 'Extra conduction (e.g. interior partition)'}</span>
               <div className="flex items-center gap-1">
-                <input
-                  type="number"
+                <NumInput
                   step={50}
                   value={extraConduction}
-                  onChange={numChange(setExtraConduction)}
+                  onValueChange={setExtraConduction}
                   className={inp}
                 />
                 <span className="text-[11px] opacity-70">{powerUnit}</span>
@@ -1118,43 +1110,43 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'กว้าง W' : 'Width'} ({isSI ? 'm' : 'ft'})</span>
-              <input type="number" step={0.1} value={winWidth} onChange={numChange(setWinWidth)} className={inp} />
+              <NumInput step={0.1} minVal={0} value={winWidth} onValueChange={setWinWidth} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'สูง H' : 'Height'} ({isSI ? 'm' : 'ft'})</span>
-              <input type="number" step={0.1} value={winHeight} onChange={numChange(setWinHeight)} className={inp} />
+              <NumInput step={0.1} minVal={0} value={winHeight} onValueChange={setWinHeight} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'จำนวนบาน' : 'Count'}</span>
-              <input type="number" min={1} step={1} value={winCount} onChange={numChange(setWinCount)} className={inp} />
+              <NumInput minVal={1} emptyValue={1} step={1} value={winCount} onValueChange={setWinCount} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'ยื่นกันสาด P (0=ไม่มี)' : 'Overhang P'}</span>
-              <input type="number" min={0} step={0.1} value={overhangDepth} onChange={numChange(setOverhangDepth)} className={inp} />
+              <NumInput minVal={0} step={0.1} value={overhangDepth} onValueChange={setOverhangDepth} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'ระยะห่างบน d' : 'Top gap d'}</span>
-              <input type="number" min={0} step={0.1} value={overhangGap} onChange={numChange(setOverhangGap)} className={inp} />
+              <NumInput minVal={0} step={0.1} value={overhangGap} onValueChange={setOverhangGap} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>SLF</span>
-              <input type="number" min={0} step={0.05} value={slf} onChange={numChange(setSlf)} className={inp} />
+              <NumInput minVal={0} step={0.05} value={slf} onValueChange={setSlf} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>SC (Shading Coeff)</span>
-              <input type="number" min={0} step={0.01} value={sc} onChange={numChange(setSc)} className={inp} />
+              <NumInput minVal={0} step={0.01} value={sc} onValueChange={setSc} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>CLF</span>
-              <input type="number" min={0} step={0.01} value={solarClf} onChange={numChange(setSolarClf)} className={inp} />
+              <NumInput minVal={0} step={0.01} value={solarClf} onValueChange={setSolarClf} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>SHGF ({isTh ? 'โดนแดด' : 'Sunlit'})</span>
-              <input type="number" step={10} value={shgfSun} onChange={numChange(setShgfSun)} className={inp} />
+              <NumInput step={10} minVal={0} value={shgfSun} onValueChange={setShgfSun} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>SHGF ({isTh ? 'ร่ม/ทิศ N' : 'Shaded/N'})</span>
-              <input type="number" step={10} value={shgfShade} onChange={numChange(setShgfShade)} className={inp} />
+              <NumInput step={10} minVal={0} value={shgfShade} onValueChange={setShgfShade} className={inp} />
             </div>
           </div>
 
@@ -1196,68 +1188,68 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'จำนวนคน (N)' : 'People (N)'}</span>
-              <input type="number" min={0} value={peopleCount} onChange={numChange(setPeopleCount)} className={inp} />
+              <NumInput minVal={0} value={peopleCount} onValueChange={setPeopleCount} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>People CLF</span>
-              <input type="number" step={0.05} value={peopleClf} onChange={numChange(setPeopleClf)} className={inp} />
+              <NumInput step={0.05} minVal={0} value={peopleClf} onValueChange={setPeopleClf} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>SHG / {isTh ? 'คน' : 'pax'}</span>
-              <input type="number" step={5} value={peopleShg} onChange={numChange(setPeopleShg)} className={inp} />
+              <NumInput step={5} minVal={0} value={peopleShg} onValueChange={setPeopleShg} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>LHG / {isTh ? 'คน' : 'pax'}</span>
-              <input type="number" step={5} value={peopleLhg} onChange={numChange(setPeopleLhg)} className={inp} />
+              <NumInput step={5} minVal={0} value={peopleLhg} onValueChange={setPeopleLhg} className={inp} />
             </div>
 
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'ไฟส่องสว่าง (W รวม)' : 'Lights (Total W)'}</span>
-              <input type="number" min={0} step={50} value={lightWatts} onChange={numChange(setLightWatts)} className={inp} />
+              <NumInput minVal={0} step={50} value={lightWatts} onValueChange={setLightWatts} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span><Sub base="F" sub="sa" /> (1.0 / 1.25)</span>
-              <input type="number" step={0.05} value={lightFsa} onChange={numChange(setLightFsa)} className={inp} />
+              <NumInput step={0.05} minVal={0} value={lightFsa} onValueChange={setLightFsa} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span><Sub base="F" sub="ul" /> / Light CLF</span>
               <div className="flex shrink-0 gap-1">
-                <input type="number" step={0.1} value={lightFul} onChange={numChange(setLightFul)} className={inpSm} title="Lighting Use Factor" />
-                <input type="number" step={0.1} value={lightClf} onChange={numChange(setLightClf)} className={inpSm} title="Lighting CLF" />
+                <NumInput step={0.1} minVal={0} value={lightFul} onValueChange={setLightFul} className={inpSm} title="Lighting Use Factor" />
+                <NumInput step={0.1} minVal={0} value={lightClf} onValueChange={setLightClf} className={inpSm} title="Lighting CLF" />
               </div>
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'อุปกรณ์ S/L/CLF' : 'Equip S/L/CLF'}</span>
               <div className="flex shrink-0 gap-1">
-                <input type="number" step={50} value={equipSens} onChange={numChange(setEquipSens)} className={`w-14 ${inpBase}`} title="Equipment Sensible" />
-                <input type="number" step={50} value={equipLat} onChange={numChange(setEquipLat)} className={`w-14 ${inpBase}`} title="Equipment Latent" />
-                <input type="number" step={0.1} value={equipClf} onChange={numChange(setEquipClf)} className={`w-12 ${inpBase}`} title="Equipment CLF" />
+                <NumInput step={50} minVal={0} value={equipSens} onValueChange={setEquipSens} className={`w-14 ${inpBase}`} title="Equipment Sensible" />
+                <NumInput step={50} minVal={0} value={equipLat} onValueChange={setEquipLat} className={`w-14 ${inpBase}`} title="Equipment Latent" />
+                <NumInput step={0.1} minVal={0} value={equipClf} onValueChange={setEquipClf} className={`w-12 ${inpBase}`} title="Equipment CLF" />
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-1">
               <span>{isTh ? 'ปริมาตรห้อง' : 'Volume'} ({isSI ? 'm³' : 'ft³'})</span>
-              <input type="number" min={0} step={10} value={roomVol} onChange={numChange(setRoomVol)} className={inp} />
+              <NumInput minVal={0} step={10} value={roomVol} onValueChange={setRoomVol} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Infiltration ACH</span>
-              <input type="number" min={0} step={0.1} value={ach} onChange={numChange(setAch)} className={inp} />
+              <NumInput minVal={0} step={0.1} value={ach} onValueChange={setAch} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Vent OA ({flowUnit})</span>
-              <input type="number" min={0} step={20} value={ventFlow} onChange={numChange(setVentFlow)} className={inp} />
+              <NumInput minVal={0} step={20} value={ventFlow} onValueChange={setVentFlow} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Fan Heat (%)</span>
-              <input type="number" min={0} step={1} value={fanPct} onChange={numChange(setFanPct)} className={inp} />
+              <NumInput minVal={0} step={1} value={fanPct} onValueChange={setFanPct} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>Δt (Out − Room)</span>
-              <input type="number" step={0.5} value={deltaT} onChange={numChange(setDeltaT)} className={inp} />
+              <NumInput step={0.5} value={deltaT} onValueChange={setDeltaT} className={inp} />
             </div>
             <div className="flex items-center justify-between gap-1">
               <span>ΔW (Out − Room)</span>
-              <input type="number" step={0.0005} value={deltaW} onChange={numChange(setDeltaW)} className={inp} />
+              <NumInput step={0.0005} value={deltaW} onValueChange={setDeltaW} className={inp} />
             </div>
             <div className="col-span-2 flex items-center justify-between gap-1">
               <span>
@@ -1267,7 +1259,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                   <>Supply ΔT (<Sub base="t" sub="Room" /> − <Sub base="t" sub="Supply" />) for Supply Flow</>
                 )}
               </span>
-              <input type="number" step={0.5} value={supplyDeltaT} onChange={numChange(setSupplyDeltaT)} className={inp} />
+              <NumInput step={0.5} minVal={0.5} value={supplyDeltaT} onValueChange={setSupplyDeltaT} className={inp} />
             </div>
           </div>
 
