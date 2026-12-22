@@ -37,6 +37,8 @@ export interface ConductionSurfaceItem {
   cltdTable: number;
   lm: number;
   colorK: number;
+  /** When true, cltdTable is treated directly as already-corrected CLTD_cor (skips LM/k/t_R/t_m) */
+  directCltdCor?: boolean;
 }
 
 interface SavedCoolingSnapshot {
@@ -159,21 +161,34 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
 
   const surfaceResults = useMemo(
     () =>
-      surfaces.map((surf) => ({
-        item: surf,
-        res: computeCltdConduction({
-          unit,
-          surfaceType: surf.surfaceType,
-          u: surf.u,
-          area: surf.area,
-          cltdTable: surf.cltdTable,
-          lm: surf.lm,
-          colorK: surf.colorK,
-          roomTemp: tRoom,
-          outdoorMaxTemp: tOutMax,
-          dailyRange,
-        }),
-      })),
+      surfaces.map((surf) => {
+        if (surf.directCltdCor) {
+          const tm = tOutMax - dailyRange / 2;
+          return {
+            item: surf,
+            res: {
+              meanOutdoorTemp: tm,
+              cltdCorrected: surf.cltdTable,
+              load: surf.u * surf.area * surf.cltdTable,
+            },
+          };
+        }
+        return {
+          item: surf,
+          res: computeCltdConduction({
+            unit,
+            surfaceType: surf.surfaceType,
+            u: surf.u,
+            area: surf.area,
+            cltdTable: surf.cltdTable,
+            lm: surf.lm,
+            colorK: surf.colorK,
+            roomTemp: tRoom,
+            outdoorMaxTemp: tOutMax,
+            dailyRange,
+          }),
+        };
+      }),
     [surfaces, unit, tRoom, tOutMax, dailyRange]
   );
 
@@ -442,8 +457,10 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               ? {
                   ...s,
                   ...(tableTransfer.condU !== undefined ? { u: tableTransfer.condU } : {}),
-                  ...(tableTransfer.cltdTable !== undefined ? { cltdTable: tableTransfer.cltdTable } : {}),
-                  ...(tableTransfer.cltdLm !== undefined ? { lm: tableTransfer.cltdLm } : {}),
+                  ...(tableTransfer.cltdTable !== undefined
+                    ? { cltdTable: tableTransfer.cltdTable, directCltdCor: false }
+                    : {}),
+                  ...(tableTransfer.cltdLm !== undefined ? { lm: tableTransfer.cltdLm, directCltdCor: false } : {}),
                 }
               : s
           )
@@ -618,7 +635,16 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 .filter((e) => e.item.area > 0)
                 .map(({ item, res }) => (
                   <div key={item.id}>
-                    <b>{item.name}</b>: <Sub base="CLTD" sub="cor" /> = {item.surfaceType === 'opaque' ? `(${item.cltdTable}+(${item.lm}))×${item.colorK}` : `${item.cltdTable}`} + ({isSI ? '25.5' : '78'}−{tRoom}) + ({res.meanOutdoorTemp.toFixed(1)}−{isSI ? '29.4' : '85'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
+                    <b>{item.name}</b>:{' '}
+                    {item.directCltdCor ? (
+                      <>
+                        <Sub base="CLTD" sub="cor" /> ({isTh ? 'กรอกตรง' : 'direct'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
+                      </>
+                    ) : (
+                      <>
+                        <Sub base="CLTD" sub="cor" /> = {item.surfaceType === 'opaque' ? `(${item.cltdTable}+(${item.lm}))×${item.colorK}` : `${item.cltdTable}`} + ({isSI ? '25.5' : '78'}−{tRoom}) + ({res.meanOutdoorTemp.toFixed(1)}−{isSI ? '29.4' : '85'}) = <b>{res.cltdCorrected.toFixed(2)}</b> → Q = {item.u}×{item.area}×{res.cltdCorrected.toFixed(2)} = <b>{Math.round(res.load).toLocaleString()} {powerUnit}</b>
+                      </>
+                    )}
                   </div>
                 ))}
               <div className="mt-1 border-t border-[#e3ded2] pt-1 dark:border-[#2a332e]">
@@ -995,6 +1021,40 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               </div>
             </div>
 
+            <div className="col-span-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] opacity-75">
+                {isTh ? 'โหมดค่า CLTD:' : 'CLTD Input Mode:'}
+              </span>
+              <div
+                className={`inline-flex rounded-lg border p-0.5 text-[11px] font-semibold ${
+                  darkChrome ? 'border-[#28302c] bg-[#101312]' : 'border-[#e3ded2] bg-[#f4f1ea]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => patchActiveSurface('directCltdCor', false)}
+                  className={`rounded-md px-2 py-0.5 ${
+                    !activeSurface.directCltdCor
+                      ? 'bg-[#0f4c3a] text-[#fcfbf8] dark:bg-[#2e9e79] dark:text-[#0c1411]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  {isTh ? 'ปรับแก้จากตาราง' : 'From Table'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => patchActiveSurface('directCltdCor', true)}
+                  className={`rounded-md px-2 py-0.5 ${
+                    activeSurface.directCltdCor
+                      ? 'bg-[#c2591a] text-[#fcfbf8] dark:bg-[#e58344] dark:text-[#0c1411]'
+                      : 'opacity-70'
+                  }`}
+                >
+                  {isTh ? <>กรอก <Sub base="CLTD" sub="cor" /> โดยตรง</> : <>Direct <Sub base="CLTD" sub="cor" /></>}
+                </button>
+              </div>
+            </div>
+
             <div className="flex items-center justify-between gap-1">
               <span>U ({uUnit})</span>
               <NumInput
@@ -1018,7 +1078,13 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
               />
             </div>
             <div className="flex items-center justify-between gap-1">
-              <span>Table CLTD</span>
+              <span className={activeSurface.directCltdCor ? 'font-semibold text-[#c2591a] dark:text-[#e58344]' : ''}>
+                {activeSurface.directCltdCor ? (
+                  <><Sub base="CLTD" sub="cor" /> ({isTh ? 'ตรง' : 'direct'})</>
+                ) : (
+                  'Table CLTD'
+                )}
+              </span>
               <NumInput
                 key={`${activeSurface.id}-cltd`}
                 step={0.5}
@@ -1027,7 +1093,7 @@ export const CoolingLoadWorkspace: React.FC<CoolingLoadWorkspaceProps> = ({
                 className={inp}
               />
             </div>
-            {activeSurface.surfaceType === 'opaque' && (
+            {activeSurface.surfaceType === 'opaque' && !activeSurface.directCltdCor && (
               <>
                 <div className="flex items-center justify-between gap-1">
                   <span>LM (Lat/Month)</span>
